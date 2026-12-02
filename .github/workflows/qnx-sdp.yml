@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       stage:
-        description: "probe | build | e2e"
+        description: "probe | build | e2e | film"
         default: probe
   push:
     branches: [qnx-studio]
@@ -25,6 +25,8 @@ concurrency:
 jobs:
   qnx:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     timeout-minutes: 90
     env:
       QSC_DIR: ${{ github.workspace }}/../qsc
@@ -161,17 +163,20 @@ jobs:
           $CLI scan examples/sensor-gateway 2>&1 | tee "$EV/03-scan-linux.txt"
           $CLI build examples/sensor-gateway --sdp "$SDP_DIR" --arch x86_64 2>&1 | tee "$EV/04-build-linux-original.txt" || true
           $CLI scan examples/sensor-gateway-qnx 2>&1 | tee "$EV/05-scan-port.txt"
-          $CLI build examples/sensor-gateway-qnx --sdp "$SDP_DIR" --arch x86_64 2>&1 | tee "$EV/06-build-port-x86_64.txt"
+          # AArch64 first, so the x86_64 binary is the one left in place for the QEMU target.
           $CLI build examples/sensor-gateway-qnx --sdp "$SDP_DIR" --arch aarch64le 2>&1 | tee "$EV/07-build-port-aarch64le.txt" || true
+          file examples/sensor-gateway-qnx/sensor-gateway 2>&1 | tee -a "$EV/07-build-port-aarch64le.txt" || true
+          $CLI build examples/sensor-gateway-qnx --sdp "$SDP_DIR" --arch x86_64 2>&1 | tee "$EV/06-build-port-x86_64.txt"
+          file examples/sensor-gateway-qnx/sensor-gateway 2>&1 | tee -a "$EV/06-build-port-x86_64.txt" || true
           source "$SDP_DIR/qnxsdp-env.sh"
           qcc -Vgcc_ntox86_64 -O2 -Wall -o "$RUNNER_TEMP/forze-rt-probe" assets/forze-rt-probe.c 2>&1 | tee "$EV/08-build-rt-probe.txt"
           file "$RUNNER_TEMP/forze-rt-probe" examples/sensor-gateway-qnx/sensor-gateway 2>&1 | tee -a "$EV/08-build-rt-probe.txt"
 
-      - name: Boot QNX 8.0 in QEMU and run on target
-        timeout-minutes: 20
-        if: steps.creds.outputs.ready == 'true' && (github.event_name == 'push' || inputs.stage == 'e2e')
+      - name: Boot QNX 8.0 in QEMU
+        id: vm
+        timeout-minutes: 15
+        if: steps.creds.outputs.ready == 'true' && (github.event_name == 'push' || inputs.stage == 'e2e' || inputs.stage == 'film')
         continue-on-error: true
-        working-directory: forze-suite/packages/qnx
         run: |
           set -uo pipefail
           EV="$RUNNER_TEMP/evidence"
@@ -183,35 +188,108 @@ jobs:
           sudo chmod u+s /usr/lib/qemu/qemu-bridge-helper
           ip addr show virbr0 | tee "$EV/10-virbr0.txt" || true
           source "$SDP_DIR/qnxsdp-env.sh"
-          ssh-keygen -q -t ed25519 -N '' -f "$RUNNER_TEMP/qnx_key"
+          mkdir -p ~/.ssh && ssh-keygen -q -t ed25519 -N '' -f ~/.ssh/id_ed25519
+          printf 'Host 192.168.122.*\n  StrictHostKeyChecking no\n  UserKnownHostsFile /dev/null\n  LogLevel ERROR\n' >> ~/.ssh/config
           mkdir -p "$RUNNER_TEMP/vm" && cd "$RUNNER_TEMP/vm"
-          mkqnximage --type=qemu --arch=x86_64 --ssh-ident="$RUNNER_TEMP/qnx_key.pub" --build 2>&1 | tail -20 | tee "$EV/11-mkqnximage.txt"
+          mkqnximage --type=qemu --arch=x86_64 --ssh-ident="$HOME/.ssh/id_ed25519.pub" --build 2>&1 | tail -20 | tee "$EV/11-mkqnximage.txt"
           # mkqnximage --run keeps QEMU in the foreground, so run it in the background.
           nohup mkqnximage --run=-h > "$RUNNER_TEMP/qemu-run.log" 2>&1 &
           sleep 20; tail -5 "$RUNNER_TEMP/qemu-run.log" | tee -a "$EV/11-mkqnximage.txt"
           IP=""
-          for i in $(seq 1 60); do IP=$(timeout 10 mkqnximage --getip 2>/dev/null | grep -oE '([0-9]{1,3}\.){3}[0-9]{1,3}' | tail -1); [ -n "$IP" ] && ssh -i "$RUNNER_TEMP/qnx_key" -o StrictHostKeyChecking=no -o ConnectTimeout=3 root@"$IP" true 2>/dev/null && break; sleep 5; done
+          for i in $(seq 1 60); do IP=$(timeout 10 mkqnximage --getip 2>/dev/null | grep -oE '([0-9]{1,3}\.){3}[0-9]{1,3}' | tail -1); [ -n "$IP" ] && timeout 8 ssh -o ConnectTimeout=3 root@"$IP" true 2>/dev/null && break; sleep 5; done
           echo "target ip: $IP" | tee -a "$EV/11-mkqnximage.txt"
           tail -60 output/qemu.out 2>/dev/null > "$EV/12-qemu-console.txt" || true
-          cd "$GITHUB_WORKSPACE/forze-suite/packages/qnx"
-          export QNX_TARGET_HOST="$IP" QNX_TARGET_IDENTITY="$RUNNER_TEMP/qnx_key"
+          [ -n "$IP" ] && timeout 8 ssh root@"$IP" 'uname -a' | tee -a "$EV/11-mkqnximage.txt" || { echo "::error::QNX target did not come up"; exit 1; }
+          echo "QNX_IP=$IP" >> "$GITHUB_ENV"
+
+      - name: Run Forze against the QNX target
+        if: steps.vm.outcome == 'success' && env.QNX_IP != ''
+        continue-on-error: true
+        timeout-minutes: 12
+        working-directory: forze-suite/packages/qnx
+        run: |
+          set -uo pipefail
+          EV="$RUNNER_TEMP/evidence"; IP="$QNX_IP"
           CLI="node bin/forze-qnx.mjs"
-          timeout 60 $CLI probe --host "$IP" --identity "$RUNNER_TEMP/qnx_key" 2>&1 | tee "$EV/13-probe.txt"
+          timeout 60 $CLI probe --host "$IP" 2>&1 | tee "$EV/13-probe.txt"
           {
-            K="-i $RUNNER_TEMP/qnx_key -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR"
-            timeout 25 ssh $K root@"$IP" 'mkdir -p /data/home/root/forze'
-            timeout 25 scp $K examples/sensor-gateway-qnx/sensor-gateway root@"$IP":/data/home/root/forze/
-            timeout 25 ssh $K root@"$IP" 'chmod +x /data/home/root/forze/sensor-gateway; nohup /data/home/root/forze/sensor-gateway 9000 9001 >/tmp/gw.log 2>&1 &'
+            timeout 25 ssh root@"$IP" 'mkdir -p /data/home/root/forze'
+            timeout 25 scp examples/sensor-gateway-qnx/sensor-gateway root@"$IP":/data/home/root/forze/
+            timeout 25 ssh root@"$IP" 'chmod +x /data/home/root/forze/sensor-gateway; nohup /data/home/root/forze/sensor-gateway 9000 9001 >/tmp/gw.log 2>&1 &'
             sleep 2
             for v in 10 12 11 13 40 12; do printf '0 %s\n' "$v" > /dev/udp/"$IP"/9000; sleep 0.2; done
             sleep 1
             timeout 5 bash -c "exec 3<>/dev/tcp/$IP/9001; cat <&3" || true
-            timeout 25 ssh $K root@"$IP" 'pidin -p sensor-gateway; slay sensor-gateway; cat /tmp/gw.log'
+            timeout 25 ssh root@"$IP" 'pidin -p sensor-gateway; slay sensor-gateway; cat /tmp/gw.log'
           } 2>&1 | tee "$EV/14-sensor-gateway-on-qnx.txt"
-          timeout 180 $CLI rt --host "$IP" --identity "$RUNNER_TEMP/qnx_key" --sdp "$SDP_DIR" --samples 20000 2>&1 | tee "$EV/15-rt-idle.txt"
-          timeout 180 $CLI rt --host "$IP" --identity "$RUNNER_TEMP/qnx_key" --sdp "$SDP_DIR" --samples 20000 --load 2 2>&1 | tee "$EV/16-rt-load2.txt"
-          tail -80 "$RUNNER_TEMP/vm/output/qemu.out" 2>/dev/null > "$EV/17-qemu-console-end.txt" || true
-          cd "$RUNNER_TEMP/vm" && timeout 30 mkqnximage --stop 2>/dev/null || true
+          timeout 180 $CLI rt --host "$IP" --sdp "$SDP_DIR" --samples 20000 2>&1 | tee "$EV/15-rt-idle.txt"
+          timeout 180 $CLI rt --host "$IP" --sdp "$SDP_DIR" --samples 20000 --load 2 2>&1 | tee "$EV/16-rt-load2.txt"
+
+      - name: Record the Forze QNX Studio film (real app, real target)
+        if: inputs.stage == 'film' && steps.vm.outcome == 'success' && env.QNX_IP != ''
+        continue-on-error: true
+        timeout-minutes: 40
+        env:
+          WEBKIT_DISABLE_COMPOSITING_MODE: "1"
+          WEBKIT_DISABLE_DMABUF_RENDERER: "1"
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          set -uo pipefail
+          sudo apt-get install -y -qq libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libdbus-1-dev libssl-dev pkg-config xvfb ffmpeg fonts-dejavu >/dev/null
+          curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal >/dev/null && source "$HOME/.cargo/env"
+          cd forze-suite && pnpm install --frozen-lockfile >/dev/null && cd apps/desktop
+          ( cd src-tauri && cargo build 2>&1 | tail -3 )
+          FILM="$RUNNER_TEMP/film"; mkdir -p "$FILM"
+          cp -r ../../packages/qnx/examples/sensor-gateway "$RUNNER_TEMP/sensor-gateway"
+          MARKS="$FILM/marks.txt"; : > "$MARKS"
+          Q="preview&demo=qnx&demoRoot=$RUNNER_TEMP/sensor-gateway&demoHost=$QNX_IP&demoSdp=$SDP_DIR&demoMarks=$MARKS"
+          Xvfb :99 -screen 0 1440x900x24 -nolisten tcp & sleep 2
+          export DISPLAY=:99
+          pnpm tauri dev --config "{\"build\":{\"devUrl\":\"http://127.0.0.1:5173/?$Q\"}}" > "$FILM/tauri-dev.log" 2>&1 &
+          TAURI=$!
+          for i in $(seq 1 150); do grep -q "ready" "$MARKS" 2>/dev/null && break; sleep 2; done
+          echo "rec_start $(date +%s.%N)" > "$FILM/clock.txt"
+          ffmpeg -loglevel error -y -f x11grab -framerate 30 -video_size 1440x900 -i :99 -c:v libx264 -preset veryfast -crf 22 -pix_fmt yuv420p "$FILM/raw.mp4" &
+          FF=$!
+          touch "$MARKS.go"
+          for i in $(seq 1 420); do [ -f "$MARKS.done" ] && break; sleep 2; done
+          sleep 3; kill -INT $FF; wait $FF 2>/dev/null; kill $TAURI 2>/dev/null; pkill -f "target/debug" 2>/dev/null || true
+          cat "$MARKS"; ls -la "$FILM"; tail -20 "$FILM/tauri-dev.log"
+
+      - name: Voice-over (neural TTS)
+        if: inputs.stage == 'film'
+        continue-on-error: true
+        run: |
+          pip install -q edge-tts
+          mkdir -p "$RUNNER_TEMP/film/vo"; n=0
+          while IFS='|' read -r id text; do
+            [ -z "$id" ] && continue; case "$id" in \#*) continue;; esac
+            edge-tts --voice en-US-AndrewNeural --rate=+4% --text "$text" --write-media "$RUNNER_TEMP/film/vo/$id.mp3"; n=$((n+1))
+          done < forze-suite/packages/qnx/film/voiceover.txt
+          echo "voice lines: $n"
+
+      - name: Publish film media and evidence to the qnx-media branch
+        if: always() && (inputs.stage == 'film' || inputs.stage == 'e2e') && steps.creds.outputs.ready == 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          D="$RUNNER_TEMP/media"; mkdir -p "$D" && cd "$D"
+          git init -q -b qnx-media
+          mkdir -p evidence film
+          cp "$RUNNER_TEMP"/evidence/* evidence/ 2>/dev/null || true
+          cp -r "$RUNNER_TEMP"/film/* film/ 2>/dev/null || true
+          rm -f film/tauri-dev.log
+          # Never publish anything that looks like a licence key.
+          if grep -rIlE '[A-Z0-9]{4}(-[A-Z0-9]{4}){4}' . ; then echo "::error::refusing to publish: key-like text found"; exit 1; fi
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "QNX evidence and film media from run ${{ github.run_id }}"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" qnx-media 2>&1 | tail -2
+
+      - name: Stop the QNX target
+        if: always() && steps.vm.outcome != ''
+        run: cd "$RUNNER_TEMP/vm" 2>/dev/null && timeout 30 bash -c 'source "$SDP_DIR/qnxsdp-env.sh" && mkqnximage --stop' || true
 
       - name: Upload evidence logs (Forze output only, no SDP files)
         if: always() && steps.creds.outputs.ready == 'true'

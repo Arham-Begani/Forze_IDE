@@ -41,6 +41,19 @@ garbage line`);
   assert.equal(s[1]?.message, 'sample=42');
 });
 
+test('slog2info lines forwarded from syslog (QNX 8.0 output)', () => {
+  const s = parseSlog2(
+    'Dec 02 10:05:32.079  dhcpcd.221199  default  0  <30>Dec 02 10:05:32 dhcpcd[225297-1]: vtnet0: leased 192.168.122.234 for 3600 seconds',
+  );
+  assert.equal(s.length, 1);
+  assert.equal(s[0]?.severityName, 'INFO');
+  assert.equal(s[0]?.source, 'dhcpcd.221199');
+  assert.equal(s[0]?.message, 'vtnet0: leased 192.168.122.234 for 3600 seconds');
+  const plain = parseSlog2('Dec 02 10:05:00.100  slogger2.4099  slogger2  0  -----ONLINE-----');
+  assert.equal(plain[0]?.severityName, 'LOG');
+  assert.equal(plain[0]?.message, '-----ONLINE-----');
+});
+
 test('probe sections split', () => {
   const s = splitProbe('@@uname\nQNX a 8.0.0 x x86_64\n@@pidin\nrow\n@@slog2\n\n@@end\nignored');
   assert.match(s.uname ?? '', /QNX/);

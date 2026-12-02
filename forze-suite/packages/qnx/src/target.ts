@@ -47,7 +47,7 @@ export function deployAndRun(t: QnxTarget, localBinary: string, args: string[] =
   const name = localBinary.split('/').pop() ?? 'app';
   const remote = `${deployDir(t)}/${name}`;
   return [
-    sshCommand(t, `mkdir -p ${shq(deployDir(t))}`),
+    sshCommand(t, `mkdir -p ${shq(deployDir(t))} && rm -f ${shq(remote)}`),
     scpCommand(t, localBinary, remote),
     sshCommand(t, `chmod +x ${shq(remote)} && ${[remote, ...args].map(shq).join(' ')}`),
   ];
@@ -168,27 +168,46 @@ export interface Slog2Entry {
 }
 
 const SLOG_SEVERITY = ['SHUTDOWN', 'CRITICAL', 'ERROR', 'WARNING', 'NOTICE', 'INFO', 'DEBUG1', 'DEBUG2'];
+const SYSLOG_LEVEL = ['EMERG', 'ALERT', 'CRIT', 'ERROR', 'WARNING', 'NOTICE', 'INFO', 'DEBUG'];
 
 /**
- * Parse `slog2info` lines, e.g.
- * `Jan 01 00:00:01.338 slogger2.4099 slogger2 0 -----ONLINE-----`
- * `Jan 01 00:00:03.011 sensor_gateway.262150 main 5 0 sample=42`
- * The field after the buffer name is the severity (0–7); an optional numeric
- * code may follow.
+ * Parse `slog2info` lines. Seen on QNX 8.0:
+ * `Dec 02 10:05:32.079  dhcpcd.221199  default  0  <30>Dec 02 10:05:32 dhcpcd[225297-1]: vtnet0: leased …`
+ * i.e. time, buffer set (process.pid), buffer, a numeric code, then the text.
+ * When `slog2info -v` style output carries both a severity and a code, the
+ * first number is the slog2 severity. Messages forwarded from syslog keep
+ * their `<PRI>` prefix, which gives the level (PRI & 7) and is stripped along
+ * with the repeated syslog header.
  */
 export function parseSlog2(output: string): Slog2Entry[] {
   const out: Slog2Entry[] = [];
   for (const raw of output.split(/\r?\n/)) {
-    const m = /^\s*([A-Z][a-z]{2}\s+\d{1,2}\s+[\d:.]+)\s+(\S+)\s+(\S+)\s+(\d)\s+(?:(\d+)\s+)?(.*)$/.exec(raw);
+    const m = /^\s*([A-Z][a-z]{2}\s+\d{1,2}\s+[\d:.]+)\s+(\S+)\s+(\S+)\s+(\d+)\s+(?:(\d+)\s+)?(.*)$/.exec(raw);
     if (!m) continue;
-    const sev = Number(m[4]);
+    let message = (m[6] ?? '').trim();
+    let severity = -1;
+    let severityName = '';
+    if (m[5] !== undefined && Number(m[4]) <= 7) {
+      severity = Number(m[4]);
+      severityName = SLOG_SEVERITY[severity] ?? '';
+    }
+    const pri = /^<(\d{1,3})>/.exec(message);
+    if (pri) {
+      const level = Number(pri[1]) & 7;
+      severity = level;
+      severityName = SYSLOG_LEVEL[level] ?? '';
+      message = message
+        .slice(pri[0].length)
+        .replace(/^[A-Z][a-z]{2}\s+\d{1,2}\s+[\d:]+\s+\S+?(?:\[[^\]]*\])?:\s*/, '')
+        .trim();
+    }
     out.push({
       time: m[1] ?? '',
       source: m[2] ?? '',
       buffer: m[3] ?? '',
-      severity: sev,
-      severityName: SLOG_SEVERITY[sev] ?? String(sev),
-      message: (m[6] ?? '').trim(),
+      severity,
+      severityName: severityName || 'LOG',
+      message,
       raw,
     });
   }

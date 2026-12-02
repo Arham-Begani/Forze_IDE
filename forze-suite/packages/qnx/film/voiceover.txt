@@ -1,0 +1,11 @@
+# id|line  (one spoken line per beat of the QNX Studio film; voice: synthetic, edge-tts en-US-AndrewNeural)
+v01|Moving Linux code to QNX usually starts with a wall of compile errors. Forze IDE now has QNX Studio: port, build, run and measure real time, in one place.
+v02|Here's a small sensor gateway written for Linux. I open it in Forze and scan it for QNX 8.0.
+v03|Forze finds twelve Linux-only calls: epoll, prctl, sysinfo, CPU affinity, a Linux-only clock. Readiness is thirty-one out of a hundred, and each finding says what to use on QNX instead.
+v04|The safe fixes apply in one click: the compiler, the pthread and rt libraries, and the missing socket library.
+v05|The Build tab drives the real QNX SDP 8.0. Doctor finds qcc twelve point two, with targets for x86 and Raspberry Pi.
+v06|Building the Linux original with qcc fails on the first epoll header, and Forze explains the error in QNX terms, with the fix.
+v07|Now a real QNX 8.0 system, running in QEMU. Forze connects over SSH and lists every thread with its priority and scheduling policy from pidin, plus the system log from slog2info.
+v08|Then the question that matters on QNX: timing. Forze builds a real-time probe with qcc, copies it to the target, and measures how late a priority fifty thread wakes up, every millisecond, on an idle system.
+v09|Then again with two busy lower-priority threads spinning on the CPU.
+v10|Every rule in Forze is checked against the real QNX 8.0 compiler in CI, and the same workflow boots this target. Forze QNX Studio is open source, under the MIT licence.

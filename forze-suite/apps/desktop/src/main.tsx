@@ -22,6 +22,12 @@ import { initZoom } from './workbench/zoom';
 // sign-in screen too, so the level never visibly jumps after boot).
 initZoom();
 
+// Dev-only: `?demo=qnx` records the QNX Studio film (see demo/qnxAutopilot.ts).
+if (import.meta.env.DEV && new URLSearchParams(window.location.search).get('demo') === 'qnx') {
+  localStorage.setItem('forze.onboarding.v2', JSON.stringify({ state: { completed: true }, version: 0 }));
+  void import('./demo/qnxAutopilot').then((m) => m.maybeStartQnxAutopilot());
+}
+
 const rootElement = document.getElementById('root');
 if (!rootElement) {
   throw new Error('Forze IDE: missing #root element in index.html');
