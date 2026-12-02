@@ -253,13 +253,17 @@ jobs:
           cp -r ../../packages/qnx/examples/sensor-gateway "$RUNNER_TEMP/sensor-gateway"
           MARKS="$FILM/marks.txt"; : > "$MARKS"
           Q="preview&demo=qnx&demoRoot=$RUNNER_TEMP/sensor-gateway&demoHost=$QNX_IP&demoSdp=$SDP_DIR&demoMarks=$MARKS"
-          Xvfb :99 -screen 0 1440x900x24 -nolisten tcp & sleep 2
+          Xvfb :99 -screen 0 1920x1080x24 -nolisten tcp & sleep 2
           export DISPLAY=:99
-          pnpm tauri dev --config "{\"build\":{\"devUrl\":\"http://127.0.0.1:5173/?$Q\"}}" > "$FILM/tauri-dev.log" 2>&1 &
+          # Record at 1080p: the same main window as tauri.conf.json, sized to the virtual screen.
+          cat > "$RUNNER_TEMP/demo.conf.json" <<CONF
+          {"build":{"devUrl":"http://127.0.0.1:5173/?$Q"},"app":{"windows":[{"label":"main","title":"Forze IDE","width":1920,"height":1080,"minWidth":1024,"minHeight":700,"resizable":true,"decorations":false,"transparent":false,"fullscreen":false,"dragDropEnabled":false,"backgroundColor":"#050508"}]}}
+          CONF
+          pnpm tauri dev --config "$RUNNER_TEMP/demo.conf.json" > "$FILM/tauri-dev.log" 2>&1 &
           TAURI=$!
           for i in $(seq 1 150); do grep -q "ready" "$MARKS" 2>/dev/null && break; sleep 2; done
           echo "rec_start $(date +%s.%N)" > "$FILM/clock.txt"
-          ffmpeg -loglevel error -y -f x11grab -framerate 30 -video_size 1440x900 -i :99 -c:v libx264 -preset veryfast -crf 22 -pix_fmt yuv420p "$FILM/raw.mp4" &
+          ffmpeg -loglevel error -y -f x11grab -framerate 30 -video_size 1920x1080 -i :99 -c:v libx264 -preset veryfast -crf 22 -pix_fmt yuv420p "$FILM/raw.mp4" &
           FF=$!
           touch "$MARKS.go"
           for i in $(seq 1 420); do [ -f "$MARKS.done" ] && break; sleep 2; done

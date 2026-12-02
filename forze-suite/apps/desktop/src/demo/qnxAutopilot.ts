@@ -11,6 +11,7 @@
  * demoSdp (SDP dir), demoMarks (file for beat timestamps).
  */
 import { runCommand } from '../lib/exec';
+import { useOnboarding } from '../shell/OnboardingWizard';
 import { useProject } from '../workbench/projectStore';
 import { useQnx } from '../workbench/qnxStore';
 import { useWorkbench } from '../workbench/store';
@@ -21,6 +22,7 @@ const shq = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 let pointer: HTMLDivElement | null = null;
 let t0 = 0;
 let marksFile = '';
+let lastMark = 0;
 
 function ensurePointer(): HTMLDivElement {
   if (pointer) return pointer;
@@ -47,7 +49,12 @@ function ensurePointer(): HTMLDivElement {
   return p;
 }
 
-async function mark(name: string): Promise<void> {
+/** Mark a beat, first waiting until the previous beat has been on screen for at least `minMs`
+ * (so each spoken line has its footage). */
+async function mark(name: string, minMs = 0): Promise<void> {
+  const wait = lastMark + minMs - performance.now();
+  if (wait > 0) await sleep(wait);
+  lastMark = performance.now();
   const t = ((performance.now() - t0) / 1000).toFixed(2);
   console.info(`[demo] ${t}s ${name}`);
   if (marksFile) await runCommand(`printf '%s %s %s\\n' "$(date +%s.%N)" ${t} ${shq(name)} >> ${shq(marksFile)}`).catch(() => undefined);
@@ -121,6 +128,8 @@ export async function runQnxAutopilot(params: URLSearchParams): Promise<void> {
   const host = params.get('demoHost') ?? '';
   const sdp = params.get('demoSdp') ?? '~/qnx800';
   marksFile = params.get('demoMarks') ?? '';
+  // The persisted onboarding store hydrates before main.tsx runs, so close the wizard here.
+  useOnboarding.getState().markComplete();
   if (root) useProject.getState().setWorkspace(root);
   useQnx.getState().set({ host, sdpDir: sdp, arch: 'x86_64', user: 'root', port: 22 });
   useQnx.getState().clearRuns();
@@ -143,23 +152,23 @@ export async function runQnxAutopilot(params: URLSearchParams): Promise<void> {
   await sleep(1800);
 
   // 1. Port
-  await mark('port:scan');
+  await mark('port:scan', 6500);
   await clickAndSettle('qnx-scan');
   await sleep(4500);
   await scrollPage(260);
   await sleep(2500);
   await scrollPage(-260);
-  await mark('port:fix');
+  await mark('port:fix', 16000);
   await clickAndSettle('qnx-fix');
   await sleep(3500);
 
   // 2. Build
   await click('qnx-tab-build');
   await sleep(1200);
-  await mark('build:doctor');
+  await mark('build:doctor', 10500);
   await clickAndSettle('qnx-doctor');
   await sleep(3000);
-  await mark('build:build');
+  await mark('build:build', 10000);
   await clickAndSettle('qnx-build', 180_000);
   await sleep(4500);
   await scrollPage(300);
@@ -168,7 +177,7 @@ export async function runQnxAutopilot(params: URLSearchParams): Promise<void> {
   // 3. Target
   await click('qnx-tab-target');
   await sleep(1200);
-  await mark('target:connect');
+  await mark('target:connect', 10000);
   await clickAndSettle('qnx-connect', 60_000);
   await sleep(3000);
   await scrollPage(320);
@@ -179,16 +188,16 @@ export async function runQnxAutopilot(params: URLSearchParams): Promise<void> {
   await click('qnx-tab-rt');
   await sleep(1200);
   await typeInto('qnx-load', '0');
-  await mark('rt:idle');
+  await mark('rt:idle', 15000);
   await clickAndSettle('qnx-rt-run', 240_000);
   await sleep(4000);
   await typeInto('qnx-load', '2');
-  await mark('rt:load');
+  await mark('rt:load', 14000);
   await clickAndSettle('qnx-rt-run', 240_000);
   await sleep(3000);
   await scrollPage(280);
   await sleep(4000);
-  await mark('end');
+  await mark('end', 12000);
   if (marksFile) await runCommand(`touch ${shq(`${marksFile}.done`)}`).catch(() => undefined);
 }
 
