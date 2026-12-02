@@ -99,6 +99,12 @@ test('rt probe JSON', () => {
 
 test('inSdp expands ~ and quotes paths', async () => {
   const { inSdp } = await import('../src/toolchain.ts');
-  assert.equal(inSdp('~/qnx800', 'qcc -V'), '. "$HOME"/qnx800/qnxsdp-env.sh >/dev/null && qcc -V');
-  assert.equal(inSdp('/opt/my qnx/', 'make'), ". '/opt/my qnx/qnxsdp-env.sh' >/dev/null && make");
+  assert.equal(inSdp('~/qnx800', 'qcc -V'), `bash -c '. "$HOME"/qnx800/qnxsdp-env.sh >/dev/null && qcc -V'`);
+  assert.equal(inSdp('/opt/my qnx/', 'make'), `bash -c '. '\\''/opt/my qnx/qnxsdp-env.sh'\\'' >/dev/null && make'`);
+  // the wrapped command runs the same under sh and bash
+  const { execSync } = await import('node:child_process');
+  const { mkdtempSync, writeFileSync } = await import('node:fs');
+  const dir = mkdtempSync('/tmp/forze sdp ');
+  writeFileSync(`${dir}/qnxsdp-env.sh`, 'export QNX_HOST="$(dirname "${BASH_SOURCE[0]}")/host"\n');
+  assert.equal(execSync(inSdp(dir, 'echo "$QNX_HOST"'), { shell: '/bin/sh' }).toString().trim(), `${dir}/host`);
 });

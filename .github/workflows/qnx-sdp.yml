@@ -263,7 +263,7 @@ jobs:
           TAURI=$!
           for i in $(seq 1 150); do grep -q "ready" "$MARKS" 2>/dev/null && break; sleep 2; done
           echo "rec_start $(date +%s.%N)" > "$FILM/clock.txt"
-          ffmpeg -loglevel error -y -f x11grab -framerate 30 -video_size 1920x1080 -i :99 -c:v libx264 -preset veryfast -crf 22 -pix_fmt yuv420p "$FILM/raw.mp4" &
+          ffmpeg -loglevel error -y -f x11grab -draw_mouse 0 -framerate 30 -video_size 1920x1080 -i :99 -c:v libx264 -preset veryfast -crf 22 -pix_fmt yuv420p "$FILM/raw.mp4" &
           FF=$!
           touch "$MARKS.go"
           for i in $(seq 1 420); do [ -f "$MARKS.done" ] && break; sleep 2; done

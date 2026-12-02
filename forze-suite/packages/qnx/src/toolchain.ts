@@ -161,9 +161,13 @@ export function cmakeToolchainFile(arch: QnxArch): string {
   ].join('\n');
 }
 
-/** Wrap a command so it runs inside the SDP environment. */
+/**
+ * Wrap a command so it runs inside the SDP environment. qnxsdp-env.sh finds
+ * its own folder through BASH_SOURCE, so it is always sourced by bash, even
+ * when the caller's shell is sh (as in the desktop app).
+ */
 export function inSdp(sdpDir: string, command: string): string {
   const dir = sdpDir.trim().replace(/\/$/, '');
   const env = dir.startsWith('~/') ? `"$HOME"/${shq(`${dir.slice(2)}/qnxsdp-env.sh`)}` : shq(`${dir}/qnxsdp-env.sh`);
-  return `. ${env} >/dev/null && ${command}`;
+  return `bash -c ${shq(`. ${env} >/dev/null && ${command}`)}`;
 }
