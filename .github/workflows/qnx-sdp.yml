@@ -1,0 +1,109 @@
+name: QNX 8.0 toolchain
+
+# Installs the free non-commercial QNX SDP 8.0 on a GitHub runner and runs the
+# Forze QNX Studio checks against it. The SDP is licensed to the repo owner's
+# myQNX account (QNX Everywhere, non-commercial). Credentials come only from the
+# repository secrets MYQNX_USER / MYQNX_PASSWORD, are written to a 0600 file in
+# RUNNER_TEMP, and the file is deleted when the job ends. Nothing from the SDP
+# itself is ever uploaded as an artifact: only logs and Forze's own output.
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: "probe | build | e2e"
+        default: probe
+  push:
+    branches: [qnx-studio]
+    paths:
+      - ".github/workflows/qnx-sdp.yml"
+      - "forze-suite/packages/qnx/**"
+
+concurrency:
+  group: qnx-sdp-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  qnx:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      QSC_DIR: ${{ github.workspace }}/../qsc
+      SDP_DIR: ${{ github.workspace }}/../qnx800
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Write myQNX options file
+        id: creds
+        env:
+          MYQNX_USER: ${{ secrets.MYQNX_USER }}
+          MYQNX_PASSWORD: ${{ secrets.MYQNX_PASSWORD }}
+        run: |
+          if [ -z "$MYQNX_USER" ] || [ -z "$MYQNX_PASSWORD" ]; then
+            echo "::notice::MYQNX_USER / MYQNX_PASSWORD secrets are not set yet; skipping the QNX SDP steps"
+            echo "ready=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+          umask 077
+          printf -- '-myqnx.user\n%s\n-myqnx.password\n%s\n' "$MYQNX_USER" "$MYQNX_PASSWORD" > "$RUNNER_TEMP/qsc_options"
+
+      - name: Cache QNX Software Center installer
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/qsc-installer
+          key: qsc-2.0.4-202501021438
+
+      - name: Download QNX Software Center (myQNX session)
+        env:
+          MYQNX_USER: ${{ secrets.MYQNX_USER }}
+          MYQNX_PASSWORD: ${{ secrets.MYQNX_PASSWORD }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/qsc-installer"
+          RUN="$RUNNER_TEMP/qsc-installer/qnx-setup-linux.run"
+          if [ -s "$RUN" ] && head -c 2 "$RUN" | grep -q '#!'; then echo "installer cached"; exit 0; fi
+          JAR="$RUNNER_TEMP/qnx.cookies"
+          curl -sS -c "$JAR" -b "$JAR" -o /dev/null https://www.qnx.com/account/login.html
+          curl -sS -c "$JAR" -b "$JAR" -o /dev/null \
+            --data-urlencode "userlogin=$MYQNX_USER" --data-urlencode "password=$MYQNX_PASSWORD" \
+            --data-urlencode "returnaddress=/account/index.html" \
+            https://www.qnx.com/account/login.html
+          curl -sS -L -c "$JAR" -b "$JAR" -o "$RUN" \
+            https://www.qnx.com/download/download/79441/qnx-setup-2.0.4-202501021438-linux.run
+          rm -f "$JAR"
+          ls -la "$RUN"; file "$RUN"
+          head -c 2 "$RUN" | grep -q '#!' || { echo "::error::download did not return the installer (licence not deployed yet, or login failed)"; head -c 300 "$RUN" | tr -cd '[:print:]\n' | grep -v -i password | head -5; rm -f "$RUN"; exit 1; }
+
+      - name: Install QNX Software Center (CLI)
+        run: |
+          set -euo pipefail
+          RUN="$RUNNER_TEMP/qsc-installer/qnx-setup-linux.run"
+          chmod +x "$RUN"
+          "$RUN" force-override disable-auto-start agree-to-license-terms "$QSC_DIR" > "$RUNNER_TEMP/qsc-install.log" 2>&1 || { tail -40 "$RUNNER_TEMP/qsc-install.log"; exit 1; }
+          ls "$QSC_DIR"
+
+      - name: Install QNX SDP 8.0 (host tools + x86_64/aarch64 targets)
+        run: |
+          set -euo pipefail
+          CLT="$QSC_DIR/qnxsoftwarecenter_clt"
+          "$CLT" -syncLicenseKeys @"$RUNNER_TEMP/qsc_options" 2>&1 | grep -v -i password | tail -5 || true
+          "$CLT" -mirrorBaseline qnx800 @"$RUNNER_TEMP/qsc_options" 2>&1 | tail -5
+          "$CLT" -installBaseline com.qnx.qnx800 -destination "$SDP_DIR" -cleanInstall @"$RUNNER_TEMP/qsc_options" 2>&1 | tail -15
+          ls "$SDP_DIR"
+          ls ~/.qnx/license 2>/dev/null || true
+
+      - name: Probe toolchain
+        run: |
+          set -euo pipefail
+          source "$SDP_DIR/qnxsdp-env.sh"
+          echo "QNX_HOST=$QNX_HOST"; echo "QNX_TARGET=$QNX_TARGET"
+          qcc -V 2>&1 | head -20 || true
+          printf '#include <stdio.h>\nint main(void){puts("hello from QNX 8.0");return 0;}\n' > /tmp/hello.c
+          qcc -Vgcc_ntox86_64 -o /tmp/hello /tmp/hello.c
+          file /tmp/hello
+          "$QSC_DIR/qnxsoftwarecenter_clt" -listInstalledPackages -destination "$SDP_DIR" 2>/dev/null | head -80 || true
+          "$QSC_DIR/qnxsoftwarecenter_clt" -listPackages @"$RUNNER_TEMP/qsc_options" 2>/dev/null | grep -i -E "quickstart|qemu|mkqnximage|openssh" | head -40 || true
+          ls /dev/kvm || true
+
+      - name: Remove credentials
+        if: always()
+        run: rm -f "$RUNNER_TEMP/qsc_options" "$RUNNER_TEMP/qnx.cookies"

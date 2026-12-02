@@ -3,6 +3,7 @@ import {
   Activity,
   AppWindow,
   Boxes,
+  Cpu,
   Files,
   GitBranch,
   Hammer,
@@ -43,6 +44,7 @@ const CommunityPage = lazy(() => import('../views/pages/CommunityPage'));
 const TeamPage = lazy(() => import('../views/pages/TeamPage'));
 const KanbanPage = lazy(() => import('../views/pages/KanbanPage'));
 const PreviewPage = lazy(() => import('../views/pages/PreviewPage'));
+const QnxStudioPage = lazy(() => import('../views/pages/QnxStudioPage'));
 
 export interface PanelContext {
   onInsertCode: (snippet: string) => void;
@@ -75,6 +77,7 @@ export const PANELS: Record<ActivityId, PanelDef> = {
   community: { id: 'community', title: 'Community', icon: MessagesSquare, group: 'skill', render: () => <CommunityPage /> },
   team: { id: 'team', title: 'Team', icon: Users, group: 'skill', render: () => <TeamPage /> },
   preview: { id: 'preview', title: 'Live Preview', icon: AppWindow, group: 'skill', render: () => <PreviewPage /> },
+  qnx: { id: 'qnx', title: 'QNX Studio', icon: Cpu, group: 'skill', render: () => <QnxStudioPage /> },
 
   // The shared team board gets its own home in the rail, just below Apps.
   kanban: { id: 'kanban', title: 'Kanban', icon: SquareKanban, group: 'board', render: () => <KanbanPage /> },

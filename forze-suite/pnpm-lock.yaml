@@ -29,6 +29,9 @@ importers:
       '@forze/database':
         specifier: workspace:*
         version: link:../../packages/database
+      '@forze/qnx':
+        specifier: workspace:*
+        version: link:../../packages/qnx
       '@forze/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -247,6 +250,15 @@ importers:
       tsx:
         specifier: ^4.16.2
         version: 4.22.3
+      typescript:
+        specifier: ^5.5.4
+        version: 5.9.3
+
+  packages/qnx:
+    devDependencies:
+      '@types/node':
+        specifier: ^20.14.10
+        version: 20.19.41
       typescript:
         specifier: ^5.5.4
         version: 5.9.3

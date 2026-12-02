@@ -50,6 +50,9 @@ jobs:
       - name: Unit tests
         run: pnpm --filter @forze/desktop run test
 
+      - name: QNX Studio engine tests (@forze/qnx)
+        run: pnpm --filter @forze/qnx run test && pnpm --filter @forze/qnx run typecheck
+
       # `build` = `tsc --noEmit && vite build` — this is the exact command
       # tauri's beforeBuildCommand runs, so a green build here means the release
       # bundle will compile too. Typecheck + bundle in one step.

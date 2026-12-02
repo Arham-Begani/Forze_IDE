@@ -19,7 +19,8 @@ export type ActivityId =
   | 'community'
   | 'team'
   | 'kanban'
-  | 'preview';
+  | 'preview'
+  | 'qnx';
 
 /** Every activity id the app currently ships. The single source of truth used
  *  to sanitize persisted state — a removed or renamed panel (e.g. the retired
@@ -42,6 +43,7 @@ export const ALL_ACTIVITY_IDS: readonly ActivityId[] = [
   'team',
   'kanban',
   'preview',
+  'qnx',
 ];
 
 const KNOWN_ACTIVITY = new Set<string>(ALL_ACTIVITY_IDS);
@@ -81,6 +83,7 @@ export const PAGE_TITLES: Partial<Record<ActivityId, string>> = {
   team: 'Team',
   kanban: 'Kanban',
   preview: 'Live Preview',
+  qnx: 'QNX Studio',
 };
 
 export type BottomPanelTab = 'terminal' | 'problems' | 'output';

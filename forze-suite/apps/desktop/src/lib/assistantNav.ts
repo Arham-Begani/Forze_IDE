@@ -86,6 +86,12 @@ export const NAV_DESTINATIONS: NavDestination[] = [
     blurb: 'See the running app — an embedded browser pointed at your local dev server (localhost). Use it for "show my app", "open the preview", "see localhost".',
     run: () => wb().openPage('preview'),
   },
+  {
+    id: 'qnx',
+    label: 'QNX Studio',
+    blurb: 'Port C/C++ code to QNX OS 8.0, build it with qcc, deploy to a QNX target over SSH and measure real-time latency. Use it for "QNX", "port to QNX", "build for QNX", "real-time".',
+    run: () => wb().openPage('qnx'),
+  },
   // Core IDE views (open in the left sidebar)
   {
     id: 'explorer',

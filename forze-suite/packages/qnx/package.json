@@ -1,0 +1,25 @@
+{
+  "name": "@forze/qnx",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Forze QNX Studio core: QNX 8.0 portability analysis, qcc diagnostics, target tooling and the forze-qnx CLI.",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./assets/*": "./assets/*"
+  },
+  "bin": {
+    "forze-qnx": "./bin/forze-qnx.mjs"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"test/*.test.ts\"",
+    "cli": "node src/cli.ts"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.4",
+    "@types/node": "^20.14.10"
+  }
+}
