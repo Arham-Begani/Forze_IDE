@@ -102,7 +102,15 @@ jobs:
           echo "CLT=$CLT" >> "$GITHUB_ENV"
           "$CLT" -syncLicenseKeys @"$RUNNER_TEMP/qsc_options" > "$RUNNER_TEMP/sync.log" 2>&1 || true
           mask < "$RUNNER_TEMP/sync.log" | tail -5
-          KEYS=$( { cat "$RUNNER_TEMP/sync.log"; cat ~/.qnx/license/* 2>/dev/null; } | grep -oE '[A-Z0-9]{4}(-[A-Z0-9]{4}){4}' | sort -u || true)
+          ls -la ~/.qnx/license/ 2>/dev/null | awk '{print $5, $9}' || true
+          "$CLT" -help 2>&1 | grep -i -E "licen[cs]e|activat" | mask | head -20 || true
+          # The baseline install names the key it needs when that key is not activated yet;
+          # capture that privately rather than printing it.
+          "$CLT" -mirrorBaseline qnx800 @"$RUNNER_TEMP/qsc_options" > "$RUNNER_TEMP/mirror.log" 2>&1 || true
+          mask < "$RUNNER_TEMP/mirror.log" | tail -3
+          "$CLT" -installBaseline com.qnx.qnx800 -destination "$SDP_DIR" -cleanInstall @"$RUNNER_TEMP/qsc_options" > "$RUNNER_TEMP/try.log" 2>&1 || true
+          KEYS=$( { cat "$RUNNER_TEMP/sync.log" "$RUNNER_TEMP/try.log"; cat ~/.qnx/license/* 2>/dev/null; } | grep -oE '[A-Z0-9]{4}(-[A-Z0-9]{4}){4}' | sort -u || true)
+          rm -f "$RUNNER_TEMP/try.log" "$RUNNER_TEMP/mirror.log"
           [ -n "$KEYS" ] || { echo "::error::no licence key found after sync"; exit 1; }
           : > "$RUNNER_TEMP/qnx_keys"; chmod 600 "$RUNNER_TEMP/qnx_keys"
           for k in $KEYS; do echo "::add-mask::$k"; echo "$k" >> "$RUNNER_TEMP/qnx_keys"; done
@@ -215,4 +223,4 @@ jobs:
 
       - name: Remove credentials
         if: always()
-        run: rm -f "$RUNNER_TEMP/qsc_options" "$RUNNER_TEMP/qnx.cookies" "$RUNNER_TEMP/qnx_keys" "$RUNNER_TEMP/sync.log"
+        run: rm -f "$RUNNER_TEMP/qsc_options" "$RUNNER_TEMP/qnx.cookies" "$RUNNER_TEMP/qnx_keys" "$RUNNER_TEMP/sync.log" "$RUNNER_TEMP/try.log" "$RUNNER_TEMP/mirror.log"
