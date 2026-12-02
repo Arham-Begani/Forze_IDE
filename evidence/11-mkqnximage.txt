@@ -1,0 +1,26 @@
+Generating output/build/system.build
+Generating output/build/data.build
+Generating output/build/qemu_options
+Building disk
+Generating system partition . . .
+Generating data partition . . .
+Generating ifs . . .
+Building boot partition . . .
+Building disk . . .
+Target type: qemu
+Architecture: x86_64
+Security: no
+Repositories:
+    
+    /home/runner/work/Forze_IDE/qnx800/target/qnx
+
+Options with non-default values:
+
+
+For full list of options, run "mkqnximage --options"
+Vendor ID:                               AuthenticAMD
+Model name:                              AMD EPYC 9V74 80-Core Processor
+la57: 0
+QEMU Command: qemu-system-x86_64 -smp 2 --enable-kvm --cpu host -m 1G -drive file=output/disk-qemu.vmdk,if=ide,id=drv0 -netdev bridge,br=virbr0,id=net0 -device virtio-net-pci,netdev=net0,mac=52:54:00:64:9d:ac -pidfile output/qemu.pid -nographic -kernel output/ifs.bin -serial file:output/qemu.out -object rng-random,filename=/dev/urandom,id=rng0 -device virtio-rng-pci,rng=rng0 -nographic
+target ip: 192.168.122.116
+QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64

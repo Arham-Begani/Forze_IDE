@@ -1,0 +1,7 @@
+Building for QNX 8.0 x86_64 (QEMU / PC)
+$ make -C /home/runner/work/Forze_IDE/Forze_IDE/forze-suite/packages/qnx/examples/sensor-gateway-qnx -B -j4 CC='qcc -Vgcc_ntox86_64' CXX='q++ -Vgcc_ntox86_64_cxx' LD='qcc -Vgcc_ntox86_64' AR=ntox86_64-ar
+make: Entering directory '/home/runner/work/Forze_IDE/Forze_IDE/forze-suite/packages/qnx/examples/sensor-gateway-qnx'
+qcc -Vgcc_ntox86_64 -O2 -Wall -o sensor-gateway main.c filter.c -lsocket
+make: Leaving directory '/home/runner/work/Forze_IDE/Forze_IDE/forze-suite/packages/qnx/examples/sensor-gateway-qnx'
+build ok
+examples/sensor-gateway-qnx/sensor-gateway: ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=e95e98a362320642c19ed685b6807c42, with debug_info, not stripped

@@ -1,0 +1,7 @@
+Building for QNX 8.0 AArch64 (Raspberry Pi 5)
+$ make -C /home/runner/work/Forze_IDE/Forze_IDE/forze-suite/packages/qnx/examples/sensor-gateway-qnx -B -j4 CC='qcc -Vgcc_ntoaarch64le' CXX='q++ -Vgcc_ntoaarch64le_cxx' LD='qcc -Vgcc_ntoaarch64le' AR=ntoaarch64-ar
+make: Entering directory '/home/runner/work/Forze_IDE/Forze_IDE/forze-suite/packages/qnx/examples/sensor-gateway-qnx'
+qcc -Vgcc_ntoaarch64le -O2 -Wall -o sensor-gateway main.c filter.c -lsocket
+make: Leaving directory '/home/runner/work/Forze_IDE/Forze_IDE/forze-suite/packages/qnx/examples/sensor-gateway-qnx'
+build ok
+examples/sensor-gateway-qnx/sensor-gateway: ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=2574ccaf703306a4e38b9a58aa166085, with debug_info, not stripped

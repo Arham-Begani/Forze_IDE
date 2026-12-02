@@ -1,0 +1,15 @@
+ch0 12.000
+ch1 0.000
+ch2 0.000
+ch3 0.000
+ch4 0.000
+ch5 0.000
+ch6 0.000
+ch7 0.000
+filter_ticks 421
+os QNX
+free_ram_mb 862
+     pid tid name                         prio STATE          Blocked                     
+  741397   1 me/root/forze/sensor-gateway  10r SIGWAITINFO                                
+  741397   2 me/root/forze/sensor-gateway  40f NANOSLEEP                                  
+sensor-gateway: udp 9000, tcp 9001

@@ -1,0 +1,2 @@
+/home/runner/work/_temp/forze-rt-probe:     ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=9ec102d4a1b8170b656baa62495133a7, with debug_info, not stripped
+examples/sensor-gateway-qnx/sensor-gateway: ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=e95e98a362320642c19ed685b6807c42, with debug_info, not stripped

@@ -1,0 +1,49 @@
+Forze QNX scan · /home/runner/work/Forze_IDE/Forze_IDE/forze-suite/packages/qnx/examples/sensor-gateway
+3 source files, 1 build files
+error   QNX001 main.c:17:1  epoll is Linux-only
+         #include <sys/epoll.h>
+         → Use poll() for a portable loop, or ionotify() with pulses on a channel for the QNX-native event loop.
+error   QNX007 main.c:18:1  prctl() is Linux-only
+         #include <sys/prctl.h>
+         → Name threads with pthread_setname_np(); there is no QNX equivalent for most other PR_* options.
+error   QNX004 main.c:20:1  sysinfo() is Linux-only
+         #include <sys/sysinfo.h>
+         → Read CPU count with sysconf(_SC_NPROCESSORS_ONLN) and system details from the system page (SYSPAGE_ENTRY) on QNX.
+error   QNX004 main.c:35:9  sysinfo() is Linux-only
+         if (sysinfo(&si) != 0) return -1;
+         → Read CPU count with sysconf(_SC_NPROCESSORS_ONLN) and system details from the system page (SYSPAGE_ENTRY) on QNX.
+error   QNX007 main.c:41:5  prctl() is Linux-only
+         prctl(PR_SET_NAME, "filter", 0, 0, 0);
+         → Name threads with pthread_setname_np(); there is no QNX equivalent for most other PR_* options.
+error   QNX006 main.c:45:5  Linux CPU affinity API
+         sched_setaffinity(0, sizeof set, &set);
+         → Pin threads with ThreadCtl(_NTO_TCTL_RUNMASK, (void *)(uintptr_t)mask) from <sys/neutrino.h>.
+error   QNX009 main.c:48:19  CLOCK_MONOTONIC_RAW / Linux-only clocks
+         clock_gettime(CLOCK_MONOTONIC_RAW, &next);
+         → Use CLOCK_MONOTONIC. For cycle-level timing on QNX use ClockCycles() with SYSPAGE_ENTRY(qtime)->cycles_per_sec.
+error   QNX201 main.c:61:14  Sockets used without -lsocket
+         int fd = socket(AF_INET, SOCK_DGRAM, 0);
+         → Add -lsocket to the link flags (LDLIBS += -lsocket). Build files checked: Makefile.
+error   QNX001 main.c:120:14  epoll is Linux-only
+         int ep = epoll_create1(0);
+         → Use poll() for a portable loop, or ionotify() with pulses on a channel for the QNX-native event loop.
+error   QNX001 main.c:123:5  epoll is Linux-only
+         epoll_ctl(ep, EPOLL_CTL_ADD, ufd, &ev);
+         → Use poll() for a portable loop, or ionotify() with pulses on a channel for the QNX-native event loop.
+error   QNX001 main.c:125:5  epoll is Linux-only
+         epoll_ctl(ep, EPOLL_CTL_ADD, tfd, &ev);
+         → Use poll() for a portable loop, or ionotify() with pulses on a channel for the QNX-native event loop.
+error   QNX001 main.c:131:17  epoll is Linux-only
+         int n = epoll_wait(ep, events, 4, 1000);
+         → Use poll() for a portable loop, or ionotify() with pulses on a channel for the QNX-native event loop.
+warning QNX101 Makefile:5:1  Hard-coded host compiler
+         CC = gcc
+         → Use CC = qcc and CXX = q++ with -V<variant>, or let Forze pass CC/CXX on the make command line. [auto-fix]
+warning QNX102 Makefile:7:9  -lpthread is not a separate library
+         LDLIBS = -lpthread -lrt
+         → Remove -lpthread (use -pthread if the build needs a portable flag). [auto-fix]
+warning QNX103 Makefile:7:19  -lrt is not a separate library
+         LDLIBS = -lpthread -lrt
+         → Remove -lrt. [auto-fix]
+
+12 errors, 3 warnings, 0 notes · QNX 8.0 readiness 31/100

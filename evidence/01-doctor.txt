@@ -1,0 +1,7 @@
+Forze QNX doctor
+QNX_HOST    /home/runner/work/Forze_IDE/qnx800/host/linux/x86_64
+QNX_TARGET  /home/runner/work/Forze_IDE/qnx800/target/qnx
+qcc         gcc 12.2.0
+variants    gcc_ntoaarch64le, gcc_ntoaarch64le_cxx, gcc_ntoaarch64le_gpp, gcc_ntox86_64, gcc_ntox86_64_cxx, gcc_ntox86_64_gpp
+  ✓ x86_64 (QEMU / PC) (gcc_ntox86_64)
+  ✓ AArch64 (Raspberry Pi 5) (gcc_ntoaarch64le)

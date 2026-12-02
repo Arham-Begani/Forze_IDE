@@ -1,0 +1,4 @@
+Forze QNX scan · /home/runner/work/Forze_IDE/Forze_IDE/forze-suite/packages/qnx/examples/sensor-gateway-qnx
+3 source files, 1 build files
+
+0 errors, 0 warnings, 0 notes · QNX 8.0 readiness 100/100

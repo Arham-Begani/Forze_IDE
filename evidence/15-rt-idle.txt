@@ -1,0 +1,3 @@
+$ qcc -Vgcc_ntox86_64 -O2 -Wall -o /tmp/forze-qnx-5vYbdg/forze-rt-probe /home/runner/work/Forze_IDE/Forze_IDE/forze-suite/packages/qnx/assets/forze-rt-probe.c
+QNX · 2 CPU · tick 1000 µs
+20000 wake-ups every 1000 µs at FIFO priority 50: p99.9 latency 952 µs (95.2% of the period), worst 1305 µs.

@@ -1,0 +1,17 @@
+fails   QNX001 epoll is Linux-only  /tmp/forze-rules-R1gaEs/QNX001.c:1:10: fatal error: sys/epoll.h: No such file or directory
+fails   QNX002 Linux kernel headers  /tmp/forze-rules-R1gaEs/QNX002.c:1:10: fatal error: linux/types.h: No such file or directory
+fails   QNX003 Raw Linux system calls  /tmp/forze-rules-R1gaEs/QNX003.c:2:10: fatal error: sys/syscall.h: No such file or directory
+fails   QNX004 sysinfo() is Linux-only  /tmp/forze-rules-R1gaEs/QNX004.c:1:10: fatal error: sys/sysinfo.h: No such file or directory
+fails   QNX006 Linux CPU affinity API  /tmp/forze-rules-R1gaEs/QNX006.c:3:16: error: unknown type name 'cpu_set_t'
+fails   QNX007 prctl() is Linux-only  /tmp/forze-rules-R1gaEs/QNX007.c:1:10: fatal error: sys/prctl.h: No such file or directory
+fails   QNX008 Linux fd-based event APIs  /tmp/forze-rules-R1gaEs/QNX008.c:1:10: fatal error: sys/timerfd.h: No such file or directory
+fails   QNX009 CLOCK_MONOTONIC_RAW / Linux-only clocks  /tmp/forze-rules-R1gaEs/QNX009.c:2:56: error: 'CLOCK_MONOTONIC_RAW' undeclared (first use in this function); did you mean 'CLOCK_MONOTONIC'?
+fails   QNX010 Linux mmap flags  /tmp/forze-rules-R1gaEs/QNX010.c:2:80: error: 'MAP_POPULATE' undeclared (first use in this function); did you mean 'MAP_PRIVATE'?
+fails   QNX011 statfs() / <sys/vfs.h>  /tmp/forze-rules-R1gaEs/QNX011.c:1:10: fatal error: sys/vfs.h: No such file or directory
+fails   QNX012 Linux zero-copy calls  /tmp/forze-rules-R1gaEs/QNX012.c:1:10: fatal error: sys/sendfile.h: No such file or directory
+fails   QNX013 SCHED_DEADLINE  /tmp/forze-rules-R1gaEs/QNX013.c:2:23: error: 'SCHED_DEADLINE' undeclared (first use in this function)
+fails   QNX014 getauxval()  QNX014.c:(.text+0xf): undefined reference to `getauxval'
+fails   QNX015 inotify  QNX015.c:(.text+0x5): undefined reference to `inotify_init'
+fails   QNX102 -lpthread is not a separate library  /home/runner/work/Forze_IDE/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: cannot find -lpthread: No such file or directory
+fails   QNX103 -lrt is not a separate library  /home/runner/work/Forze_IDE/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: cannot find -lrt: No such file or directory
+fails   QNX201 Sockets used without -lsocket  QNX201.c:(.text+0x14): undefined reference to `socket'

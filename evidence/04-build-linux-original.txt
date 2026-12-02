@@ -1,0 +1,12 @@
+Building for QNX 8.0 x86_64 (QEMU / PC)
+$ make -C /home/runner/work/Forze_IDE/Forze_IDE/forze-suite/packages/qnx/examples/sensor-gateway -B -j4 CC='qcc -Vgcc_ntox86_64' CXX='q++ -Vgcc_ntox86_64_cxx' LD='qcc -Vgcc_ntox86_64' AR=ntox86_64-ar
+make: Entering directory '/home/runner/work/Forze_IDE/Forze_IDE/forze-suite/packages/qnx/examples/sensor-gateway'
+qcc -Vgcc_ntox86_64 -O2 -Wall -o sensor-gateway main.c filter.c -lpthread -lrt
+main.c:17:10: fatal error: sys/epoll.h: No such file or directory
+   17 | #include <sys/epoll.h>
+      |          ^~~~~~~~~~~~~
+compilation terminated.
+make: *** [Makefile:10: sensor-gateway] Error 1
+make: Leaving directory '/home/runner/work/Forze_IDE/Forze_IDE/forze-suite/packages/qnx/examples/sensor-gateway'
+forze QNX001 main.c:17 QNX has no epoll; switch the loop to poll() or ionotify() pulses.
+build failed (1 errors, 1 explained by Forze)

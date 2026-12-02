@@ -1,0 +1,108 @@
+{
+  "arch": "x86_64",
+  "qnx": "8.0",
+  "results": [
+    {
+      "id": "QNX001",
+      "title": "epoll is Linux-only",
+      "buildsOnQnx": false,
+      "firstError": "/tmp/forze-rules-R1gaEs/QNX001.c:1:10: fatal error: sys/epoll.h: No such file or directory"
+    },
+    {
+      "id": "QNX002",
+      "title": "Linux kernel headers",
+      "buildsOnQnx": false,
+      "firstError": "/tmp/forze-rules-R1gaEs/QNX002.c:1:10: fatal error: linux/types.h: No such file or directory"
+    },
+    {
+      "id": "QNX003",
+      "title": "Raw Linux system calls",
+      "buildsOnQnx": false,
+      "firstError": "/tmp/forze-rules-R1gaEs/QNX003.c:2:10: fatal error: sys/syscall.h: No such file or directory"
+    },
+    {
+      "id": "QNX004",
+      "title": "sysinfo() is Linux-only",
+      "buildsOnQnx": false,
+      "firstError": "/tmp/forze-rules-R1gaEs/QNX004.c:1:10: fatal error: sys/sysinfo.h: No such file or directory"
+    },
+    {
+      "id": "QNX006",
+      "title": "Linux CPU affinity API",
+      "buildsOnQnx": false,
+      "firstError": "/tmp/forze-rules-R1gaEs/QNX006.c:3:16: error: unknown type name 'cpu_set_t'"
+    },
+    {
+      "id": "QNX007",
+      "title": "prctl() is Linux-only",
+      "buildsOnQnx": false,
+      "firstError": "/tmp/forze-rules-R1gaEs/QNX007.c:1:10: fatal error: sys/prctl.h: No such file or directory"
+    },
+    {
+      "id": "QNX008",
+      "title": "Linux fd-based event APIs",
+      "buildsOnQnx": false,
+      "firstError": "/tmp/forze-rules-R1gaEs/QNX008.c:1:10: fatal error: sys/timerfd.h: No such file or directory"
+    },
+    {
+      "id": "QNX009",
+      "title": "CLOCK_MONOTONIC_RAW / Linux-only clocks",
+      "buildsOnQnx": false,
+      "firstError": "/tmp/forze-rules-R1gaEs/QNX009.c:2:56: error: 'CLOCK_MONOTONIC_RAW' undeclared (first use in this function); did you mean 'CLOCK_MONOTONIC'?"
+    },
+    {
+      "id": "QNX010",
+      "title": "Linux mmap flags",
+      "buildsOnQnx": false,
+      "firstError": "/tmp/forze-rules-R1gaEs/QNX010.c:2:80: error: 'MAP_POPULATE' undeclared (first use in this function); did you mean 'MAP_PRIVATE'?"
+    },
+    {
+      "id": "QNX011",
+      "title": "statfs() / <sys/vfs.h>",
+      "buildsOnQnx": false,
+      "firstError": "/tmp/forze-rules-R1gaEs/QNX011.c:1:10: fatal error: sys/vfs.h: No such file or directory"
+    },
+    {
+      "id": "QNX012",
+      "title": "Linux zero-copy calls",
+      "buildsOnQnx": false,
+      "firstError": "/tmp/forze-rules-R1gaEs/QNX012.c:1:10: fatal error: sys/sendfile.h: No such file or directory"
+    },
+    {
+      "id": "QNX013",
+      "title": "SCHED_DEADLINE",
+      "buildsOnQnx": false,
+      "firstError": "/tmp/forze-rules-R1gaEs/QNX013.c:2:23: error: 'SCHED_DEADLINE' undeclared (first use in this function)"
+    },
+    {
+      "id": "QNX014",
+      "title": "getauxval()",
+      "buildsOnQnx": false,
+      "firstError": "QNX014.c:(.text+0xf): undefined reference to `getauxval'"
+    },
+    {
+      "id": "QNX015",
+      "title": "inotify",
+      "buildsOnQnx": false,
+      "firstError": "QNX015.c:(.text+0x5): undefined reference to `inotify_init'"
+    },
+    {
+      "id": "QNX102",
+      "title": "-lpthread is not a separate library",
+      "buildsOnQnx": false,
+      "firstError": "/home/runner/work/Forze_IDE/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: cannot find -lpthread: No such file or directory"
+    },
+    {
+      "id": "QNX103",
+      "title": "-lrt is not a separate library",
+      "buildsOnQnx": false,
+      "firstError": "/home/runner/work/Forze_IDE/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: cannot find -lrt: No such file or directory"
+    },
+    {
+      "id": "QNX201",
+      "title": "Sockets used without -lsocket",
+      "buildsOnQnx": false,
+      "firstError": "QNX201.c:(.text+0x14): undefined reference to `socket'"
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+Target 192.168.122.116  QNX 8.0.0 x86_64
+21 processes, 117 threads
+         1  prio 255   16 thr  /proc/boot/procnto-smp-instr
+     49157  prio 254    3 thr  proc/boot/devc-ser8250
+     65544  prio 254   16 thr  proc/boot/devb-eide
+     28676  prio  21    4 thr  proc/boot/pci-server
+    163853  prio  21   43 thr  system/bin/io-sock
+    282643  prio  21    8 thr  system/bin/io-usb-otg
+     16387  prio  10    1 thr  proc/boot/slogger2
+     57351  prio  10    1 thr  proc/boot/ksh
+     61446  prio  10    4 thr  proc/boot/fsevmgr
+    131081  prio  10    4 thr  system/bin/random
+    143370  prio  10    5 thr  system/bin/pipe
+    155659  prio  10    1 thr  system/bin/devc-pty
+    159756  prio  10    2 thr  system/bin/dumper
+    225297  prio  10    1 thr  system/bin/dhcpcd
+    249871  prio  10    1 thr  system/bin/sshd
+last 10 slog2 entries:
+  Dec 02 11:55:22.789  LOG      io_usb_otg.282643  usbdi_client_disconnect(102)[tid:8]: pid 163853 proc=io-sock 163853 usbdi_client 3fe4bff8b0
+  Dec 02 11:55:22.789  LOG      io_usb_otg.282643  usbdi_sci1xx_disconnect(118)[tid:8]: usbdi_client 0x3fe4bff8b0, 3fe4bb9870
+  Dec 02 11:55:22.789  LOG      io_sock.163853  device_attach: iousb0 attach returned 6
+  Dec 02 11:55:23.063  INFO     sshd_session.516098..1  Accepted publickey for root from 192.168.122.1 port 57628 ssh2: ED25519 SHA256:dFBcuXawa3vDPcE3DHs8/raShqzh0qdBmU2+u1z3a+s
+  Dec 02 11:55:23.072  INFO     sshd_session.528402  Received disconnect from 192.168.122.1 port 57628:11: disconnected by user
+  Dec 02 11:55:23.073  INFO     sshd_session.528402..0  Disconnected from user root 192.168.122.1 port 57628
+  Dec 02 11:55:23.187  INFO     sshd_session.544770..1  Accepted publickey for root from 192.168.122.1 port 57638 ssh2: ED25519 SHA256:dFBcuXawa3vDPcE3DHs8/raShqzh0qdBmU2+u1z3a+s
+  Dec 02 11:55:23.200  INFO     sshd_session.557074  Received disconnect from 192.168.122.1 port 57638:11: disconnected by user
+  Dec 02 11:55:23.200  INFO     sshd_session.557074..0  Disconnected from user root 192.168.122.1 port 57638
+  Dec 02 11:55:23.393  INFO     sshd_session.581634..1  Accepted publickey for root from 192.168.122.1 port 57654 ssh2: ED25519 SHA256:dFBcuXawa3vDPcE3DHs8/raShqzh0qdBmU2+u1z3a+s
