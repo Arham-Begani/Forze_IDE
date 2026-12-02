@@ -47,8 +47,9 @@ jobs:
           printf -- '-myqnx.user\n%s\n-myqnx.password\n%s\n' "$MYQNX_USER" "$MYQNX_PASSWORD" > "$RUNNER_TEMP/qsc_options"
 
       - name: Cache QNX Software Center installer
+        id: qsc-cache
         if: steps.creds.outputs.ready == 'true'
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: ${{ runner.temp }}/qsc-installer
           key: qsc-2.0.4-202501021438
@@ -69,11 +70,18 @@ jobs:
             --data-urlencode "userlogin=$MYQNX_USER" --data-urlencode "password=$MYQNX_PASSWORD" \
             --data-urlencode "returnaddress=/account/index.html" \
             https://www.qnx.com/account/login.html
-          curl -sS -L -c "$JAR" -b "$JAR" -o "$RUN" \
+          curl -sS -L --retry 5 --retry-all-errors --retry-delay 10 --connect-timeout 40 -c "$JAR" -b "$JAR" -o "$RUN" \
             https://www.qnx.com/download/download/79441/qnx-setup-2.0.4-202501021438-linux.run
           rm -f "$JAR"
           ls -la "$RUN"; file "$RUN"
           head -c 2 "$RUN" | grep -q '#!' || { echo "::error::download did not return the installer (licence not deployed yet, or login failed)"; head -c 300 "$RUN" | tr -cd '[:print:]\n' | grep -v -i password | head -5; rm -f "$RUN"; exit 1; }
+
+      - name: Save installer to cache
+        if: steps.creds.outputs.ready == 'true' && steps.qsc-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/qsc-installer
+          key: qsc-2.0.4-202501021438
 
       - name: Install QNX Software Center (CLI)
         if: steps.creds.outputs.ready == 'true'
