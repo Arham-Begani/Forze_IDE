@@ -174,7 +174,7 @@ jobs:
 
       - name: Boot QNX 8.0 in QEMU
         id: vm
-        timeout-minutes: 15
+        timeout-minutes: 20
         if: steps.creds.outputs.ready == 'true' && (github.event_name == 'push' || inputs.stage == 'e2e' || inputs.stage == 'film')
         continue-on-error: true
         run: |
@@ -192,28 +192,34 @@ jobs:
           printf 'Host 192.168.122.*\n  StrictHostKeyChecking no\n  UserKnownHostsFile /dev/null\n  LogLevel ERROR\n' >> ~/.ssh/config
           mkdir -p "$RUNNER_TEMP/vm" && cd "$RUNNER_TEMP/vm"
           mkqnximage --type=qemu --arch=x86_64 --ssh-ident="$HOME/.ssh/id_ed25519.pub" --build 2>&1 | tail -20 | tee "$EV/11-mkqnximage.txt"
+          { lscpu | grep -E 'Model name|Vendor ID'; echo "la57: $(grep -cw la57 /proc/cpuinfo)"; } | tee -a "$EV/11-mkqnximage.txt" || true
           # mkqnximage --run keeps QEMU in the foreground, so run it in the background.
           nohup mkqnximage --run=-h > "$RUNNER_TEMP/qemu-run.log" 2>&1 &
-          sleep 20; tail -5 "$RUNNER_TEMP/qemu-run.log" | tee -a "$EV/11-mkqnximage.txt" || true
-          ls -l /dev/kvm 2>&1 | tee -a "$EV/11-mkqnximage.txt" || true
-          IP=""; end=$((SECONDS+540))
+          sleep 15; QCMD=$(grep -m1 '^QEMU Command:' "$RUNNER_TEMP/qemu-run.log" | sed 's/^QEMU Command: //' || true)
+          tail -5 "$RUNNER_TEMP/qemu-run.log" | tee -a "$EV/11-mkqnximage.txt" || true
+          # QNX sometimes faults at early boot with --cpu host on some runner CPUs:
+          # relaunch with other CPU models until it gets an address.
+          CPUS=("-cpu host,-la57,-pku" "-cpu Skylake-Server-noTSX-IBRS,+x2apic" "-cpu qemu64,+ssse3,+sse4.1,+sse4.2,+popcnt,+x2apic,+rdrand")
+          attempt=0; IP=""; launched=$SECONDS; end=$((SECONDS+600))
           while [ $SECONDS -lt $end ]; do
             IP=$( { timeout 10 mkqnximage --getip 2>/dev/null; sudo virsh net-dhcp-leases default 2>/dev/null; ip neigh show dev virbr0 2>/dev/null; } | grep -oE '192\.168\.122\.([2-9]|[1-9][0-9]+)' | grep -v '192.168.122.1$' | tail -1 || true)
-            echo "t=${SECONDS}s ip=${IP:-none}"
+            echo "t=${SECONDS}s attempt=$attempt ip=${IP:-none}"
             if [ -n "$IP" ] && timeout 8 ssh -i ~/.ssh/id_ed25519 -o BatchMode=yes -o ConnectTimeout=3 root@"$IP" true 2>"$RUNNER_TEMP/ssh-err.txt"; then break; fi
             [ -n "$IP" ] && tail -2 "$RUNNER_TEMP/ssh-err.txt"
-            IP=""; sleep 6
-            # QEMU sometimes faults at early boot on a shared runner: relaunch once if no address yet
-            if [ -z "${RELAUNCHED:-}" ] && [ $SECONDS -gt $((end-300)) ]; then
-              RELAUNCHED=1
-              echo "no address yet, relaunching QEMU once" | tee -a "$EV/11-mkqnximage.txt"
-              tail -5 output/qemu.out 2>/dev/null | sed -E 's/[A-Z0-9]{4}(-[A-Z0-9]{4}){4}/****/g' || true
+            IP=""
+            faulted=$(grep -c 'Too early for per-cpu data' output/qemu.out 2>/dev/null || true)
+            if { [ "${faulted:-0}" -gt 0 ] || [ $((SECONDS-launched)) -gt 150 ]; } && [ $attempt -lt ${#CPUS[@]} ] && [ -n "$QCMD" ]; then
+              echo "no address (fault=${faulted:-0}); relaunching with ${CPUS[$attempt]}" | tee -a "$EV/11-mkqnximage.txt"
+              tail -4 output/qemu.out 2>/dev/null | sed -E 's/[A-Z0-9]{4}(-[A-Z0-9]{4}){4}/****/g' || true
               timeout 30 mkqnximage --stop >/dev/null 2>&1 || true
-              sudo pkill -f qemu-system >/dev/null 2>&1 || true
-              sleep 5
-              nohup mkqnximage --run=-h > "$RUNNER_TEMP/qemu-run2.log" 2>&1 &
-              end=$((SECONDS+420))
+              pkill -f qemu-system-x86_64 >/dev/null 2>&1 || sudo pkill -f qemu-system-x86_64 >/dev/null 2>&1 || true
+              sleep 3; rm -f output/qemu.out output/qemu.pid
+              CMD=$(sed -E "s/(^| )--?cpu [^ ]+/ ${CPUS[$attempt]}/" <<<"$QCMD")
+              echo "$CMD" | tee -a "$EV/11-mkqnximage.txt"
+              nohup bash -c "$CMD" > "$RUNNER_TEMP/qemu-run-$attempt.log" 2>&1 &
+              attempt=$((attempt+1)); launched=$SECONDS
             fi
+            sleep 6
           done
           sudo virsh net-dhcp-leases default 2>&1 | tail -4 || true
           tail -15 output/qemu.out 2>/dev/null | sed -E 's/[A-Z0-9]{4}(-[A-Z0-9]{4}){4}/****/g' || true
@@ -300,6 +306,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -uo pipefail
+          # Keep the last good film: a film run that recorded nothing does not replace it.
+          if [ "${{ inputs.stage }}" = "film" ] && [ ! -s "$RUNNER_TEMP/film/raw.mp4" ]; then echo "::warning::no recording, qnx-media left as it was"; exit 0; fi
           D="$RUNNER_TEMP/media"; mkdir -p "$D" && cd "$D"
           git init -q -b qnx-media
           mkdir -p evidence film
