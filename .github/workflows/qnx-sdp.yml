@@ -115,7 +115,7 @@ jobs:
           : > "$RUNNER_TEMP/qnx_keys"; chmod 600 "$RUNNER_TEMP/qnx_keys"
           for k in $KEYS; do echo "::add-mask::$k"; echo "$k" >> "$RUNNER_TEMP/qnx_keys"; done
           echo "licence keys found: $(wc -l < "$RUNNER_TEMP/qnx_keys")"
-          for k in $KEYS; do "$CLT" -activateLicenseKey "$k" @"$RUNNER_TEMP/qsc_options" 2>&1 | mask | tail -3; done
+          for k in $KEYS; do "$CLT" -addLicenseKey "$k" @"$RUNNER_TEMP/qsc_options" 2>&1 | mask | tail -3; done
           "$CLT" -mirrorBaseline qnx800 @"$RUNNER_TEMP/qsc_options" 2>&1 | mask | tail -5
           "$CLT" -installBaseline com.qnx.qnx800 -destination "$SDP_DIR" -cleanInstall @"$RUNNER_TEMP/qsc_options" 2>&1 | mask | tail -15
           ls "$SDP_DIR"
@@ -168,6 +168,7 @@ jobs:
           file "$RUNNER_TEMP/forze-rt-probe" examples/sensor-gateway-qnx/sensor-gateway 2>&1 | tee -a "$EV/08-build-rt-probe.txt"
 
       - name: Boot QNX 8.0 in QEMU and run on target
+        timeout-minutes: 20
         if: steps.creds.outputs.ready == 'true' && (github.event_name == 'push' || inputs.stage == 'e2e')
         continue-on-error: true
         working-directory: forze-suite/packages/qnx
@@ -185,29 +186,32 @@ jobs:
           ssh-keygen -q -t ed25519 -N '' -f "$RUNNER_TEMP/qnx_key"
           mkdir -p "$RUNNER_TEMP/vm" && cd "$RUNNER_TEMP/vm"
           mkqnximage --type=qemu --arch=x86_64 --ssh-ident="$RUNNER_TEMP/qnx_key.pub" --build 2>&1 | tail -20 | tee "$EV/11-mkqnximage.txt"
-          mkqnximage --run=-h 2>&1 | tail -10 | tee -a "$EV/11-mkqnximage.txt"
+          # mkqnximage --run keeps QEMU in the foreground, so run it in the background.
+          nohup mkqnximage --run=-h > "$RUNNER_TEMP/qemu-run.log" 2>&1 &
+          sleep 20; tail -5 "$RUNNER_TEMP/qemu-run.log" | tee -a "$EV/11-mkqnximage.txt"
           IP=""
-          for i in $(seq 1 60); do IP=$(mkqnximage --getip 2>/dev/null | tail -1); [ -n "$IP" ] && ssh -i "$RUNNER_TEMP/qnx_key" -o StrictHostKeyChecking=no -o ConnectTimeout=3 root@"$IP" true 2>/dev/null && break; sleep 5; done
+          for i in $(seq 1 60); do IP=$(timeout 10 mkqnximage --getip 2>/dev/null | grep -oE '([0-9]{1,3}\.){3}[0-9]{1,3}' | tail -1); [ -n "$IP" ] && ssh -i "$RUNNER_TEMP/qnx_key" -o StrictHostKeyChecking=no -o ConnectTimeout=3 root@"$IP" true 2>/dev/null && break; sleep 5; done
           echo "target ip: $IP" | tee -a "$EV/11-mkqnximage.txt"
           tail -60 output/qemu.out 2>/dev/null > "$EV/12-qemu-console.txt" || true
           cd "$GITHUB_WORKSPACE/forze-suite/packages/qnx"
           export QNX_TARGET_HOST="$IP" QNX_TARGET_IDENTITY="$RUNNER_TEMP/qnx_key"
           CLI="node bin/forze-qnx.mjs"
-          $CLI probe --host "$IP" --identity "$RUNNER_TEMP/qnx_key" 2>&1 | tee "$EV/13-probe.txt"
+          timeout 60 $CLI probe --host "$IP" --identity "$RUNNER_TEMP/qnx_key" 2>&1 | tee "$EV/13-probe.txt"
           {
             K="-i $RUNNER_TEMP/qnx_key -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR"
-            ssh $K root@"$IP" 'mkdir -p /data/home/root/forze'
-            scp $K examples/sensor-gateway-qnx/sensor-gateway root@"$IP":/data/home/root/forze/
-            ssh $K root@"$IP" 'chmod +x /data/home/root/forze/sensor-gateway; nohup /data/home/root/forze/sensor-gateway 9000 9001 >/tmp/gw.log 2>&1 &'
+            timeout 25 ssh $K root@"$IP" 'mkdir -p /data/home/root/forze'
+            timeout 25 scp $K examples/sensor-gateway-qnx/sensor-gateway root@"$IP":/data/home/root/forze/
+            timeout 25 ssh $K root@"$IP" 'chmod +x /data/home/root/forze/sensor-gateway; nohup /data/home/root/forze/sensor-gateway 9000 9001 >/tmp/gw.log 2>&1 &'
             sleep 2
             for v in 10 12 11 13 40 12; do printf '0 %s\n' "$v" > /dev/udp/"$IP"/9000; sleep 0.2; done
             sleep 1
             timeout 5 bash -c "exec 3<>/dev/tcp/$IP/9001; cat <&3" || true
-            ssh $K root@"$IP" 'pidin -p sensor-gateway; slay sensor-gateway; cat /tmp/gw.log'
+            timeout 25 ssh $K root@"$IP" 'pidin -p sensor-gateway; slay sensor-gateway; cat /tmp/gw.log'
           } 2>&1 | tee "$EV/14-sensor-gateway-on-qnx.txt"
-          $CLI rt --host "$IP" --identity "$RUNNER_TEMP/qnx_key" --sdp "$SDP_DIR" --samples 20000 2>&1 | tee "$EV/15-rt-idle.txt"
-          $CLI rt --host "$IP" --identity "$RUNNER_TEMP/qnx_key" --sdp "$SDP_DIR" --samples 20000 --load 2 2>&1 | tee "$EV/16-rt-load2.txt"
-          cd "$RUNNER_TEMP/vm" && mkqnximage --stop 2>/dev/null || true
+          timeout 180 $CLI rt --host "$IP" --identity "$RUNNER_TEMP/qnx_key" --sdp "$SDP_DIR" --samples 20000 2>&1 | tee "$EV/15-rt-idle.txt"
+          timeout 180 $CLI rt --host "$IP" --identity "$RUNNER_TEMP/qnx_key" --sdp "$SDP_DIR" --samples 20000 --load 2 2>&1 | tee "$EV/16-rt-load2.txt"
+          tail -80 "$RUNNER_TEMP/vm/output/qemu.out" 2>/dev/null > "$EV/17-qemu-console-end.txt" || true
+          cd "$RUNNER_TEMP/vm" && timeout 30 mkqnximage --stop 2>/dev/null || true
 
       - name: Upload evidence logs (Forze output only, no SDP files)
         if: always() && steps.creds.outputs.ready == 'true'
@@ -221,7 +225,7 @@ jobs:
         if: always() && steps.creds.outputs.ready == 'true'
         run: |
           [ -s "$RUNNER_TEMP/qnx_keys" ] && [ -n "${CLT:-}" ] || exit 0
-          while read -r k; do "$CLT" -deactivateLicenseKey "$k" @"$RUNNER_TEMP/qsc_options" 2>&1 | sed -E 's/[A-Z0-9]{4}(-[A-Z0-9]{4}){4}/****/g' | grep -v -i password | tail -2 || true; done < "$RUNNER_TEMP/qnx_keys"
+          "$CLT" -deactivateAll @"$RUNNER_TEMP/qsc_options" 2>&1 | sed -E 's/[A-Z0-9]{4}(-[A-Z0-9]{4}){4}/****/g' | grep -v -i password | tail -3 || true
 
       - name: Remove credentials
         if: always()
