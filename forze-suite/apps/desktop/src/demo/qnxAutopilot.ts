@@ -165,7 +165,7 @@ export async function runQnxAutopilot(params: URLSearchParams): Promise<void> {
   // 2. Build
   await click('qnx-tab-build');
   await sleep(1200);
-  await mark('build:doctor', 10500);
+  await mark('build:doctor', 14500);
   await clickAndSettle('qnx-doctor');
   await sleep(3000);
   await mark('build:build', 10000);
