@@ -247,7 +247,8 @@ jobs:
           sudo apt-get install -y -qq libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libdbus-1-dev libssl-dev pkg-config xvfb ffmpeg fonts-dejavu >/dev/null
           curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal >/dev/null && source "$HOME/.cargo/env"
           cd forze-suite && pnpm install --frozen-lockfile >/dev/null && cd apps/desktop
-          ( cd src-tauri && cargo build 2>&1 | tail -3 )
+          mkdir -p dist   # tauri's generate_context needs frontendDist to exist; dev mode serves from vite
+          ( cd src-tauri && cargo build 2>&1 | grep -E '^(error|warning: unused)|Finished' | tail -15 )
           FILM="$RUNNER_TEMP/film"; mkdir -p "$FILM"
           cp -r ../../packages/qnx/examples/sensor-gateway "$RUNNER_TEMP/sensor-gateway"
           MARKS="$FILM/marks.txt"; : > "$MARKS"
@@ -263,7 +264,7 @@ jobs:
           touch "$MARKS.go"
           for i in $(seq 1 420); do [ -f "$MARKS.done" ] && break; sleep 2; done
           sleep 3; kill -INT $FF; wait $FF 2>/dev/null; kill $TAURI 2>/dev/null; pkill -f "target/debug" 2>/dev/null || true
-          cat "$MARKS"; ls -la "$FILM"; tail -20 "$FILM/tauri-dev.log"
+          cat "$MARKS"; ls -la "$FILM"; grep -vE "Compiling|Downloaded|Downloading" "$FILM/tauri-dev.log" | tail -40
 
       - name: Voice-over (neural TTS)
         if: inputs.stage == 'film'
