@@ -178,12 +178,14 @@ jobs:
           sudo systemctl start libvirtd || true
           sudo virsh net-start default 2>/dev/null || true
           sudo chmod 666 /dev/kvm 2>/dev/null || true
+          sudo mkdir -p /etc/qemu && echo "allow virbr0" | sudo tee /etc/qemu/bridge.conf
+          sudo chmod u+s /usr/lib/qemu/qemu-bridge-helper
           ip addr show virbr0 | tee "$EV/10-virbr0.txt" || true
           source "$SDP_DIR/qnxsdp-env.sh"
           ssh-keygen -q -t ed25519 -N '' -f "$RUNNER_TEMP/qnx_key"
           mkdir -p "$RUNNER_TEMP/vm" && cd "$RUNNER_TEMP/vm"
           mkqnximage --type=qemu --arch=x86_64 --ssh-ident="$RUNNER_TEMP/qnx_key.pub" --build 2>&1 | tail -20 | tee "$EV/11-mkqnximage.txt"
-          sudo -E env "PATH=$PATH" mkqnximage --run=-h 2>&1 | tail -5 | tee -a "$EV/11-mkqnximage.txt"
+          mkqnximage --run=-h 2>&1 | tail -10 | tee -a "$EV/11-mkqnximage.txt"
           IP=""
           for i in $(seq 1 60); do IP=$(mkqnximage --getip 2>/dev/null | tail -1); [ -n "$IP" ] && ssh -i "$RUNNER_TEMP/qnx_key" -o StrictHostKeyChecking=no -o ConnectTimeout=3 root@"$IP" true 2>/dev/null && break; sleep 5; done
           echo "target ip: $IP" | tee -a "$EV/11-mkqnximage.txt"
@@ -205,7 +207,7 @@ jobs:
           } 2>&1 | tee "$EV/14-sensor-gateway-on-qnx.txt"
           $CLI rt --host "$IP" --identity "$RUNNER_TEMP/qnx_key" --sdp "$SDP_DIR" --samples 20000 2>&1 | tee "$EV/15-rt-idle.txt"
           $CLI rt --host "$IP" --identity "$RUNNER_TEMP/qnx_key" --sdp "$SDP_DIR" --samples 20000 --load 2 2>&1 | tee "$EV/16-rt-load2.txt"
-          cd "$RUNNER_TEMP/vm" && sudo -E env "PATH=$PATH" mkqnximage --stop 2>/dev/null || true
+          cd "$RUNNER_TEMP/vm" && mkqnximage --stop 2>/dev/null || true
 
       - name: Upload evidence logs (Forze output only, no SDP files)
         if: always() && steps.creds.outputs.ready == 'true'

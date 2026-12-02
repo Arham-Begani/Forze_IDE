@@ -68,7 +68,7 @@ test('SDP environment and qcc -V', () => {
 
 test('build plans', () => {
   const m = makeBuildPlan('/w/app', 'x86_64');
-  assert.match(m.command, /^make -C \/w\/app -j4 CC='qcc -Vgcc_ntox86_64' CXX='q\+\+ -Vgcc_ntox86_64_cxx'/);
+  assert.match(m.command, /^make -C \/w\/app -B -j4 CC='qcc -Vgcc_ntox86_64' CXX='q\+\+ -Vgcc_ntox86_64_cxx'/);
   const q = qccBuildPlan(['a.c'], 'out/app', 'aarch64le', { libs: ['socket'] });
   assert.equal(q.command, 'qcc -Vgcc_ntoaarch64le -O2 -Wall -o out/app a.c -lsocket');
   assert.match(cmakeToolchainFile('x86_64'), /CMAKE_SYSTEM_NAME QNX/);

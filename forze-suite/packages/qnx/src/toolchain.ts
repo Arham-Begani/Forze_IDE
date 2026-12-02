@@ -110,6 +110,8 @@ export function makeBuildPlan(dir: string, arch: QnxArch, opts: { jobs?: number;
     'make',
     '-C',
     shq(dir),
+    // Always rebuild: objects from another variant (or the host) must not be reused.
+    '-B',
     `-j${opts.jobs ?? 4}`,
     `CC=${shq(cc)}`,
     `CXX=${shq(cxx)}`,
