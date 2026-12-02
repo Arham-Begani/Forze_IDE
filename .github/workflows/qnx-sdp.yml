@@ -47,12 +47,14 @@ jobs:
           printf -- '-myqnx.user\n%s\n-myqnx.password\n%s\n' "$MYQNX_USER" "$MYQNX_PASSWORD" > "$RUNNER_TEMP/qsc_options"
 
       - name: Cache QNX Software Center installer
+        if: steps.creds.outputs.ready == 'true'
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/qsc-installer
           key: qsc-2.0.4-202501021438
 
       - name: Download QNX Software Center (myQNX session)
+        if: steps.creds.outputs.ready == 'true'
         env:
           MYQNX_USER: ${{ secrets.MYQNX_USER }}
           MYQNX_PASSWORD: ${{ secrets.MYQNX_PASSWORD }}
@@ -74,6 +76,7 @@ jobs:
           head -c 2 "$RUN" | grep -q '#!' || { echo "::error::download did not return the installer (licence not deployed yet, or login failed)"; head -c 300 "$RUN" | tr -cd '[:print:]\n' | grep -v -i password | head -5; rm -f "$RUN"; exit 1; }
 
       - name: Install QNX Software Center (CLI)
+        if: steps.creds.outputs.ready == 'true'
         run: |
           set -euo pipefail
           RUN="$RUNNER_TEMP/qsc-installer/qnx-setup-linux.run"
@@ -82,6 +85,7 @@ jobs:
           ls "$QSC_DIR"
 
       - name: Install QNX SDP 8.0 (host tools + x86_64/aarch64 targets)
+        if: steps.creds.outputs.ready == 'true'
         run: |
           set -euo pipefail
           CLT="$QSC_DIR/qnxsoftwarecenter_clt"
@@ -92,6 +96,7 @@ jobs:
           ls ~/.qnx/license 2>/dev/null || true
 
       - name: Probe toolchain
+        if: steps.creds.outputs.ready == 'true'
         run: |
           set -euo pipefail
           source "$SDP_DIR/qnxsdp-env.sh"
@@ -103,6 +108,86 @@ jobs:
           "$QSC_DIR/qnxsoftwarecenter_clt" -listInstalledPackages -destination "$SDP_DIR" 2>/dev/null | head -80 || true
           "$QSC_DIR/qnxsoftwarecenter_clt" -listPackages @"$RUNNER_TEMP/qsc_options" 2>/dev/null | grep -i -E "quickstart|qemu|mkqnximage|openssh" | head -40 || true
           ls /dev/kvm || true
+
+      - name: Set up Node and pnpm
+        if: steps.creds.outputs.ready == 'true'
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: forze-suite/package.json
+      - uses: actions/setup-node@v4
+        if: steps.creds.outputs.ready == 'true'
+        with:
+          node-version: 22
+      - name: Install Forze workspace
+        if: steps.creds.outputs.ready == 'true'
+        working-directory: forze-suite
+        run: pnpm install --frozen-lockfile --filter @forze/qnx...
+
+      - name: Forze QNX Studio against the real SDP
+        if: steps.creds.outputs.ready == 'true'
+        working-directory: forze-suite/packages/qnx
+        run: |
+          set -uo pipefail
+          EV="$RUNNER_TEMP/evidence"; mkdir -p "$EV"
+          CLI="node bin/forze-qnx.mjs"
+          $CLI doctor --sdp "$SDP_DIR" 2>&1 | tee "$EV/01-doctor.txt"
+          $CLI verify-rules --sdp "$SDP_DIR" --arch x86_64 --out "$EV/02-verify-rules.json" 2>&1 | tee "$EV/02-verify-rules.txt"
+          $CLI scan examples/sensor-gateway 2>&1 | tee "$EV/03-scan-linux.txt"
+          $CLI build examples/sensor-gateway --sdp "$SDP_DIR" --arch x86_64 2>&1 | tee "$EV/04-build-linux-original.txt" || true
+          $CLI scan examples/sensor-gateway-qnx 2>&1 | tee "$EV/05-scan-port.txt"
+          $CLI build examples/sensor-gateway-qnx --sdp "$SDP_DIR" --arch x86_64 2>&1 | tee "$EV/06-build-port-x86_64.txt"
+          $CLI build examples/sensor-gateway-qnx --sdp "$SDP_DIR" --arch aarch64le 2>&1 | tee "$EV/07-build-port-aarch64le.txt" || true
+          source "$SDP_DIR/qnxsdp-env.sh"
+          qcc -Vgcc_ntox86_64 -O2 -Wall -o "$RUNNER_TEMP/forze-rt-probe" assets/forze-rt-probe.c 2>&1 | tee "$EV/08-build-rt-probe.txt"
+          file "$RUNNER_TEMP/forze-rt-probe" examples/sensor-gateway-qnx/sensor-gateway 2>&1 | tee -a "$EV/08-build-rt-probe.txt"
+
+      - name: Boot QNX 8.0 in QEMU and run on target
+        if: steps.creds.outputs.ready == 'true' && (github.event_name == 'push' || inputs.stage == 'e2e')
+        continue-on-error: true
+        working-directory: forze-suite/packages/qnx
+        run: |
+          set -uo pipefail
+          EV="$RUNNER_TEMP/evidence"
+          sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 libvirt-daemon-system bridge-utils net-tools >/dev/null
+          sudo systemctl start libvirtd || true
+          sudo virsh net-start default 2>/dev/null || true
+          sudo chmod 666 /dev/kvm 2>/dev/null || true
+          ip addr show virbr0 | tee "$EV/10-virbr0.txt" || true
+          source "$SDP_DIR/qnxsdp-env.sh"
+          ssh-keygen -q -t ed25519 -N '' -f "$RUNNER_TEMP/qnx_key"
+          mkdir -p "$RUNNER_TEMP/vm" && cd "$RUNNER_TEMP/vm"
+          mkqnximage --type=qemu --arch=x86_64 --ssh-ident="$RUNNER_TEMP/qnx_key.pub" --build 2>&1 | tail -20 | tee "$EV/11-mkqnximage.txt"
+          sudo -E env "PATH=$PATH" mkqnximage --run=-h 2>&1 | tail -5 | tee -a "$EV/11-mkqnximage.txt"
+          IP=""
+          for i in $(seq 1 60); do IP=$(mkqnximage --getip 2>/dev/null | tail -1); [ -n "$IP" ] && ssh -i "$RUNNER_TEMP/qnx_key" -o StrictHostKeyChecking=no -o ConnectTimeout=3 root@"$IP" true 2>/dev/null && break; sleep 5; done
+          echo "target ip: $IP" | tee -a "$EV/11-mkqnximage.txt"
+          tail -60 output/qemu.out 2>/dev/null > "$EV/12-qemu-console.txt" || true
+          cd "$GITHUB_WORKSPACE/forze-suite/packages/qnx"
+          export QNX_TARGET_HOST="$IP" QNX_TARGET_IDENTITY="$RUNNER_TEMP/qnx_key"
+          CLI="node bin/forze-qnx.mjs"
+          $CLI probe --host "$IP" --identity "$RUNNER_TEMP/qnx_key" 2>&1 | tee "$EV/13-probe.txt"
+          {
+            K="-i $RUNNER_TEMP/qnx_key -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR"
+            ssh $K root@"$IP" 'mkdir -p /data/home/root/forze'
+            scp $K examples/sensor-gateway-qnx/sensor-gateway root@"$IP":/data/home/root/forze/
+            ssh $K root@"$IP" 'chmod +x /data/home/root/forze/sensor-gateway; nohup /data/home/root/forze/sensor-gateway 9000 9001 >/tmp/gw.log 2>&1 &'
+            sleep 2
+            for v in 10 12 11 13 40 12; do printf '0 %s\n' "$v" > /dev/udp/"$IP"/9000; sleep 0.2; done
+            sleep 1
+            timeout 5 bash -c "exec 3<>/dev/tcp/$IP/9001; cat <&3" || true
+            ssh $K root@"$IP" 'pidin -p sensor-gateway; slay sensor-gateway; cat /tmp/gw.log'
+          } 2>&1 | tee "$EV/14-sensor-gateway-on-qnx.txt"
+          $CLI rt --host "$IP" --identity "$RUNNER_TEMP/qnx_key" --sdp "$SDP_DIR" --samples 20000 2>&1 | tee "$EV/15-rt-idle.txt"
+          $CLI rt --host "$IP" --identity "$RUNNER_TEMP/qnx_key" --sdp "$SDP_DIR" --samples 20000 --load 2 2>&1 | tee "$EV/16-rt-load2.txt"
+          cd "$RUNNER_TEMP/vm" && sudo -E env "PATH=$PATH" mkqnximage --stop 2>/dev/null || true
+
+      - name: Upload evidence logs (Forze output only, no SDP files)
+        if: always() && steps.creds.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: qnx-evidence
+          path: ${{ runner.temp }}/evidence
+          if-no-files-found: ignore
 
       - name: Remove credentials
         if: always()
