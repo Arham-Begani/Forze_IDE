@@ -88,7 +88,9 @@ jobs:
         if: steps.creds.outputs.ready == 'true'
         run: |
           set -euo pipefail
-          CLT="$QSC_DIR/qnxsoftwarecenter_clt"
+          CLT=$(find "$QSC_DIR" -maxdepth 3 -name qnxsoftwarecenter_clt -type f | head -1)
+          echo "CLT=$CLT" >> "$GITHUB_ENV"
+          ls -la "$(dirname "$CLT")" | head -20
           "$CLT" -syncLicenseKeys @"$RUNNER_TEMP/qsc_options" 2>&1 | grep -v -i password | tail -5 || true
           "$CLT" -mirrorBaseline qnx800 @"$RUNNER_TEMP/qsc_options" 2>&1 | tail -5
           "$CLT" -installBaseline com.qnx.qnx800 -destination "$SDP_DIR" -cleanInstall @"$RUNNER_TEMP/qsc_options" 2>&1 | tail -15
@@ -105,8 +107,8 @@ jobs:
           printf '#include <stdio.h>\nint main(void){puts("hello from QNX 8.0");return 0;}\n' > /tmp/hello.c
           qcc -Vgcc_ntox86_64 -o /tmp/hello /tmp/hello.c
           file /tmp/hello
-          "$QSC_DIR/qnxsoftwarecenter_clt" -listInstalledPackages -destination "$SDP_DIR" 2>/dev/null | head -80 || true
-          "$QSC_DIR/qnxsoftwarecenter_clt" -listPackages @"$RUNNER_TEMP/qsc_options" 2>/dev/null | grep -i -E "quickstart|qemu|mkqnximage|openssh" | head -40 || true
+          "$CLT" -listInstalledPackages -destination "$SDP_DIR" 2>/dev/null | head -80 || true
+          "$CLT" -listPackages @"$RUNNER_TEMP/qsc_options" 2>/dev/null | grep -i -E "quickstart|qemu|mkqnximage|openssh" | head -40 || true
           ls /dev/kvm || true
 
       - name: Set up Node and pnpm
