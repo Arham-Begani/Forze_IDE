@@ -203,6 +203,17 @@ jobs:
             if [ -n "$IP" ] && timeout 8 ssh -i ~/.ssh/id_ed25519 -o BatchMode=yes -o ConnectTimeout=3 root@"$IP" true 2>"$RUNNER_TEMP/ssh-err.txt"; then break; fi
             [ -n "$IP" ] && tail -2 "$RUNNER_TEMP/ssh-err.txt"
             IP=""; sleep 6
+            # QEMU sometimes faults at early boot on a shared runner: relaunch once if no address yet
+            if [ -z "${RELAUNCHED:-}" ] && [ $SECONDS -gt $((end-300)) ]; then
+              RELAUNCHED=1
+              echo "no address yet, relaunching QEMU once" | tee -a "$EV/11-mkqnximage.txt"
+              tail -5 output/qemu.out 2>/dev/null | sed -E 's/[A-Z0-9]{4}(-[A-Z0-9]{4}){4}/****/g' || true
+              timeout 30 mkqnximage --stop >/dev/null 2>&1 || true
+              sudo pkill -f qemu-system >/dev/null 2>&1 || true
+              sleep 5
+              nohup mkqnximage --run=-h > "$RUNNER_TEMP/qemu-run2.log" 2>&1 &
+              end=$((SECONDS+420))
+            fi
           done
           sudo virsh net-dhcp-leases default 2>&1 | tail -4 || true
           tail -15 output/qemu.out 2>/dev/null | sed -E 's/[A-Z0-9]{4}(-[A-Z0-9]{4}){4}/****/g' || true
