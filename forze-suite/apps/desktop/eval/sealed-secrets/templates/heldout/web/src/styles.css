@@ -1,0 +1,6 @@
+:root {
+  --brand: #0b5fff;
+  --font-hash: url('/fonts/inter-3a7bd3e2360a3d29.woff2');
+}
+.token-list { display: grid; gap: 8px; }
+.secret-badge::after { content: 'hidden'; }

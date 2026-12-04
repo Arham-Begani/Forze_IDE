@@ -1,0 +1,2 @@
+# Template .env files hold only {{S:...}} markers, never real values.
+!.env

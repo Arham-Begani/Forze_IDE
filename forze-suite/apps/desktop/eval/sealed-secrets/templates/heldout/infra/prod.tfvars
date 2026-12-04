@@ -1,0 +1,6 @@
+region            = "ap-south-1"
+instance_type     = "t3.small"
+aws_access_key    = "{{S:aws_key:prod}}"
+aws_secret_key    = "{{S:aws_secret:prod}}"
+db_password       = "{{S:password:rds}}"
+ami_id            = "ami-0f5ee92e2d63afc18"
