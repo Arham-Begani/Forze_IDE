@@ -117,7 +117,9 @@ export function looksRandom(value: string): boolean {
   if (!/[A-Za-z]/.test(value) || !/[0-9]/.test(value)) return false;
   // Plain hex (git SHAs, hashes) and UUIDs top out near 4 bits/char; real
   // keys drawn from 60+ symbols sit well above.
-  if (/^[0-9a-f-]+$/i.test(value)) return value.replace(/-/g, '').length >= 40 && entropy(value) >= 3.9;
+  // A secret-shaped name already vouches for intent, so a long hex value
+  // there (an HMAC key, a 32-hex auth token) counts; short SHAs don't.
+  if (/^[0-9a-f-]+$/i.test(value)) return value.replace(/-/g, '').length >= 32 && entropy(value) >= 3.3;
   return entropy(value) >= 3.6;
 }
 
