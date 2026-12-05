@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { basename } from '../lib/fs';
 import BurnChip from './BurnChip';
+import SealChip from './SealChip';
 
 interface StatusBarProps {
   workspaceRoot: string | null;
@@ -110,6 +111,8 @@ export default function StatusBar({
         <Megaphone size={11} strokeWidth={1.8} />
         {scheduledPostsCount}
       </button>
+
+      <SealChip />
 
       <BurnChip />
 

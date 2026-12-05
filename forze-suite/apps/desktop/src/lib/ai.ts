@@ -10,6 +10,8 @@ import {
   resolveApiKey,
   usesBuiltInKey,
 } from '../workbench/aiConfig';
+import { sealRequest } from './sealedContext';
+import { sealingOn, useSealedSecrets, vault } from '../workbench/sealedSecretsStore';
 
 /** Gemini's image-generation model ("Nano Banana"), reachable on the same key. */
 const IMAGE_MODEL = 'gemini-2.5-flash-image';
@@ -83,13 +85,25 @@ export async function streamConversation(
     if (!verdict.ok) throw new Error(verdict.reason ?? 'AI usage limit reached.');
   }
 
+  // Sealed Secrets: every credential in the outgoing context is swapped for a
+  // placeholder here, the one place all agent traffic passes through. The model
+  // sees «SECRET:KIND_N»; real values never leave the machine.
+  let systemPrompt = options.system;
+  let outbound = messages;
+  if (sealingOn()) {
+    const req = sealRequest(vault, options.system, messages);
+    systemPrompt = req.system;
+    outbound = req.messages;
+    useSealedSecrets.getState().recordCall(provider.id, req.payload, req.sealed);
+  }
+
   let out = '';
   let usage: { inputTokens?: number; outputTokens?: number } | undefined;
   for await (const chunk of provider.generate({
     model,
     apiKey,
-    systemPrompt: options.system,
-    messages,
+    systemPrompt,
+    messages: outbound,
     maxTokens: options.maxTokens ?? 1024,
     signal: options.signal,
   })) {
@@ -167,7 +181,7 @@ export async function generateImage(
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      contents: [{ role: 'user', parts: [{ text: sealingOn() ? vault.seal(prompt).text : prompt }] }],
       generationConfig: { responseModalities: ['IMAGE'] },
     }),
     signal: options.signal,

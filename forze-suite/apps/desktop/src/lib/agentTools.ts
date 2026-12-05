@@ -13,6 +13,8 @@ import { noteChange } from '../workbench/commitGuard';
 import { joinPath, readDir, readFile, writeFile } from './fs';
 import { runCommand } from './exec';
 import { searchWorkspace, type FileResult } from './search';
+import { sealToolOutput, unsealForLocalUse } from './sealedContext';
+import { sealingOn, useSealedSecrets, vault } from '../workbench/sealedSecretsStore';
 
 export interface ToolContext {
   signal?: AbortSignal;
@@ -69,6 +71,18 @@ function truncate(text: string, max: number): string {
   return `${text.slice(0, max)}\n… [truncated ${text.length - max} more characters]`;
 }
 
+/** Seal a tool's observation before it joins the model's context. */
+function sealed(output: string, file: string | null = null): string {
+  return sealingOn() ? sealToolOutput(vault, output, file) : output;
+}
+
+/** Put real values back into an argument the model wrote with placeholders. */
+function local(text: string): string {
+  const r = unsealForLocalUse(vault, text);
+  useSealedSecrets.getState().noteRestored(r.restored);
+  return r.text;
+}
+
 function arg(args: Record<string, unknown>, ...keys: string[]): string | undefined {
   for (const key of keys) {
     const value = args[key];
@@ -102,7 +116,8 @@ export const AGENT_TOOLS: ToolDef[] = [
       const file = resolveInWorkspace(arg(args, 'path'));
       const contents = await readFile(file);
       if (contents === '') return { ok: true, output: '(file is empty)' };
-      return { ok: true, output: truncate(contents, MAX_READ_CHARS) };
+      // Seal with the path known, so env files get their values sealed whole.
+      return { ok: true, output: truncate(sealed(contents, arg(args, 'path') ?? null), MAX_READ_CHARS) };
     },
   },
   {
@@ -112,10 +127,11 @@ export const AGENT_TOOLS: ToolDef[] = [
     run: async (args) => {
       const path = arg(args, 'path');
       const file = resolveInWorkspace(path);
-      const contents = typeof args.contents === 'string' ? args.contents : '';
       if (typeof args.contents !== 'string') {
         throw new Error('Missing "contents" argument (must be a string).');
       }
+      // The model only ever saw placeholders; the file on disk gets real values.
+      const contents = local(args.contents);
       await writeFile(file, contents);
       // Keep the editor's dirty-tracking honest: the file on disk now matches
       // exactly what we wrote, so record it as the last known on-disk content.
@@ -133,8 +149,9 @@ export const AGENT_TOOLS: ToolDef[] = [
       'search_code(query) — search the project for a literal string (case-insensitive). Returns matching file:line previews.',
     run: async (args, ctx) => {
       const root = requireRoot();
-      const query = arg(args, 'query', 'pattern');
-      if (!query) throw new Error('Missing "query" argument.');
+      const rawQuery = arg(args, 'query', 'pattern');
+      if (!rawQuery) throw new Error('Missing "query" argument.');
+      const query = local(rawQuery);
       const results: FileResult[] = [];
       let total = 0;
       const token = { cancelled: false };
@@ -160,7 +177,7 @@ export const AGENT_TOOLS: ToolDef[] = [
       } finally {
         ctx.signal?.removeEventListener('abort', onAbort);
       }
-      if (results.length === 0) return { ok: true, output: `No matches for "${query}".` };
+      if (results.length === 0) return { ok: true, output: `No matches for "${rawQuery}".` };
       const lines: string[] = [];
       let shown = 0;
       for (const file of results) {
@@ -171,7 +188,7 @@ export const AGENT_TOOLS: ToolDef[] = [
         }
         if (shown >= MAX_SEARCH_MATCHES) break;
       }
-      return { ok: true, output: lines.join('\n') };
+      return { ok: true, output: sealed(lines.join('\n')) };
     },
   },
   {
@@ -180,8 +197,9 @@ export const AGENT_TOOLS: ToolDef[] = [
       'run_command(command) — run a shell command in the project root and get back stdout, stderr and the exit code. Use it to install deps, run tests, or type-check (e.g. "npm test", "npx tsc --noEmit").',
     run: async (args, ctx) => {
       const root = requireRoot();
-      const command = arg(args, 'command', 'cmd');
-      if (!command) throw new Error('Missing "command" argument.');
+      const rawCommand = arg(args, 'command', 'cmd');
+      if (!rawCommand) throw new Error('Missing "command" argument.');
+      const command = local(rawCommand);
       // 5 minutes: enough headroom for installs and builds without hanging forever.
       const result = await runCommand(command, root, 300_000);
       if (ctx.signal?.aborted) {
@@ -191,7 +209,7 @@ export const AGENT_TOOLS: ToolDef[] = [
       if (result.stdout.trim()) parts.push(`stdout:\n${truncate(result.stdout.trim(), MAX_OUTPUT_CHARS)}`);
       if (result.stderr.trim()) parts.push(`stderr:\n${truncate(result.stderr.trim(), MAX_OUTPUT_CHARS)}`);
       if (parts.length === 1) parts.push('(no output)');
-      return { ok: result.exit_code === 0 && !result.timed_out, output: parts.join('\n\n') };
+      return { ok: result.exit_code === 0 && !result.timed_out, output: sealed(parts.join('\n\n')) };
     },
   },
 ];
