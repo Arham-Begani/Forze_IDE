@@ -29,3 +29,4 @@ without Sealed Secrets.
     node --experimental-strip-types generate.ts dev 1 /tmp/corpus-dev
     node --experimental-strip-types build-key.ts
     node --import ./ts-resolve.mjs --experimental-strip-types score.ts dev
+    node --import ./ts-resolve.mjs --experimental-strip-types demo.ts    # one agent turn, sealing off vs on
